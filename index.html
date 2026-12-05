@@ -624,15 +624,17 @@ async function definirSenha(u,s){u.sal=Math.random().toString(36).slice(2,12);u.
 async function confereSenha(u,s){if(u.senhaHash)return(await hashSenha(s,u.sal))===u.senhaHash;return u.senha===s}
 
 /* ===================== LOGIN ===================== */
-function telaLogin(msg){MODO='app';TP=-1;document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrar()">
- <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">${esc(D.demo?'Voo Certo':D.empresa.nome)}</h1><div class="muted small">Voo Certo · gestão de aplicação com drone</div></div></div>
+function telaLogin(msg){MODO='app';TP=-1;const tem=!!D;document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrar()">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">${esc(tem&&!D.demo?D.empresa.nome:'Voo Certo')}</h1><div class="muted small">Voo Certo · gestão de aplicação com drone</div></div></div>
  <label class="f">Usuário<input id="lg-u" autocomplete="username" autocapitalize="none" required></label>
  <label class="f">Senha<input id="lg-s" type="password" autocomplete="current-password" required></label>
- ${msg?`<div class="tag no" style="justify-self:start">${esc(msg)}</div>`:''}
+ ${msg?`<div class="tag no" style="justify-self:start;white-space:normal">${msg}</div>`:''}
  <button class="btn" style="justify-content:center">Entrar</button>
- ${D.demo?`<div class="muted small">Exemplo com dados fictícios: usuário <b>carlos</b>, senha <b>1234</b>. <a href="#" onclick="event.preventDefault();zerar()">Sair do exemplo e começar o meu</a></div>`:`<div class="muted small">Esqueceu a senha? Outro usuário com perfil de dono pode trocar em Acessos.</div>`}</form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#lg-u')&&$('#lg-u').focus(),30)}
-async function entrar(){const u=$('#lg-u').value.trim().toLowerCase(),s=$('#lg-s').value;const x=D.usuarios.find(z=>z.login===u&&z.ativo!==false);if(!x||!(await confereSenha(x,s))){telaLogin('Usuário ou senha incorretos');return}
+ ${tem&&D.demo?`<div class="muted small">Exemplo com dados fictícios: usuário <b>carlos</b>, senha <b>1234</b>. <a href="#" onclick="event.preventDefault();zerar()">Sair do exemplo e criar o meu cadastro</a></div>`:''}
+ ${!tem?`<div style="border-top:1px solid var(--linha);padding-top:12px;display:grid;gap:8px"><div class="small"><b>Primeira vez aqui?</b> <a href="#" onclick="event.preventDefault();telaSetup()">Criar cadastro</a></div><div class="small muted">Já usa em outro aparelho? <label style="color:var(--azul,#2b7de9);text-decoration:underline;cursor:pointer">Restaurar cópia de segurança<input type="file" accept=".json,application/json" style="display:none" onchange="restaurarLogin(this)"></label></div></div>`:`<div class="muted small">Esqueceu a senha? Outro usuário com perfil de dono pode trocar em Acessos.</div>`}</form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#lg-u')&&$('#lg-u').focus(),30)}
+async function entrar(){const u=$('#lg-u').value.trim().toLowerCase(),s=$('#lg-s').value;if(!D){telaLogin('Não há cadastro neste aparelho ou navegador. Clique em <b>Criar cadastro</b> ou restaure a cópia de segurança.');return}const x=D.usuarios.find(z=>z.login===u&&z.ativo!==false);if(!x||!(await confereSenha(x,s))){telaLogin('Usuário ou senha incorretos');return}
  U=x;try{sessionStorage.setItem('vc2_u',x.login)}catch(e){}registrar('Entrou no sistema');salvar();MODO=x.perfil==='piloto'?'piloto':'app';ABA='painel';if(!x.tour&&x.perfil!=='piloto'){TP=0}render()}
+function restaurarLogin(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);if(x.versao!==2||!Array.isArray(x.usuarios))throw 0;D=x;salvar();telaLogin();toast('Cópia restaurada. Entre com o seu usuário e senha.')}catch(e){telaLogin('Esse arquivo não é uma cópia do Voo Certo.')}})}
 
 /* ===================== PRIMEIRO ACESSO ===================== */
 function telaSetup(msg){MODO='app';document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();criarSistema()" style="max-width:560px">
@@ -646,7 +648,7 @@ function telaSetup(msg){MODO='app';document.body.innerHTML=`<div id="login"><for
  <div class="form"><label class="f">Usuário<input id="su-u" required autocapitalize="none" autocomplete="username" placeholder="Ex.: joao"></label><label class="f">Senha<input id="su-s" type="password" required autocomplete="new-password" minlength="4"></label><label class="f">Repita a senha<input id="su-s2" type="password" required autocomplete="new-password"></label></div>
  ${msg?`<div class="tag no" style="justify-self:start">${esc(msg)}</div>`:''}
  <button class="btn" style="justify-content:center">Criar e começar</button>
- <div class="muted small">Quer só mostrar como funciona? <a href="#" onclick="event.preventDefault();abrirExemplo()">Abrir um exemplo com dados fictícios</a></div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#su-nome')&&$('#su-nome').focus(),30)}
+ <div class="muted small">Já tem cadastro? <a href="#" onclick="event.preventDefault();telaLogin()">Entrar com usuário e senha</a> · Quer só mostrar como funciona? <a href="#" onclick="event.preventDefault();abrirExemplo()">Abrir um exemplo</a></div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#su-nome')&&$('#su-nome').focus(),30)}
 async function criarSistema(){const v=id=>$('#'+id).value.trim();const login=v('su-u').toLowerCase().replace(/\s+/g,'');const s=$('#su-s').value;
  if(s.length<4){telaSetupMsg('A senha precisa ter pelo menos 4 caracteres');return}if(s!==$('#su-s2').value){telaSetupMsg('As duas senhas não são iguais');return}
  const btn=document.querySelector('#login .btn');btn.disabled=true;btn.textContent='Preparando…';
@@ -660,7 +662,7 @@ async function criarSistema(){const v=id=>$('#'+id).value.trim();const login=v('
  registrar('Criou o sistema');salvar();MODO='app';ABA='painel';TP=0;render()}
 function telaSetupMsg(m){let e=$('#su-msg');if(!e){e=document.createElement('div');e.id='su-msg';e.className='tag no';e.style.justifySelf='start';document.querySelector('#login .btn').before(e)}e.textContent=m}
 function abrirExemplo(){D=gerarDemo();salvar();telaLogin()}
-function zerar(){const go=()=>{try{localStorage.removeItem(CHAVE);sessionStorage.removeItem('vc2_u')}catch(e){}D=null;U=null;TP=-1;telaSetup()};
+function zerar(){const go=()=>{try{localStorage.removeItem(CHAVE);sessionStorage.removeItem('vc2_u')}catch(e){}D=null;U=null;TP=-1;telaLogin()};
  if(D&&!D.demo){confirmar('Começar do zero','Isso apaga <b>todos</b> os dados deste aparelho: clientes, agenda, financeiro e usuários. Baixe uma cópia de segurança antes se quiser guardar. Não dá para desfazer.',go,'Apagar tudo');return}go()}
 
 /* ===================== USUÁRIOS ===================== */
@@ -705,6 +707,6 @@ nav.lado button.tour-alvo{outline:3px solid #f5b700;outline-offset:-3px;animatio
 function semProp(){fechar();toast(D.clientes.length?'Cadastre primeiro uma propriedade do cliente (com o ponto no mapa).':'Primeiro cadastre o cliente e a propriedade dele.','at');ABA='clientes';render();setTimeout(()=>D.clientes.length?editarProp(null,D.clientes[0].id):editarCliente(),80)}
 
 /* ===================== INÍCIO ===================== */
-function boot(){D=carregar();if(!D){telaSetup();return}if(D.demo)moverDemo();try{const l=sessionStorage.getItem('vc2_u');if(l){U=D.usuarios.find(u=>u.login===l&&u.ativo!==false)||null;if(U)MODO=U.perfil==='piloto'?'piloto':'app'}}catch(e){}if(!U){telaLogin();return}render()}
+function boot(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}D=carregar();if(!D){telaLogin();return}if(D.demo)moverDemo();try{const l=sessionStorage.getItem('vc2_u');if(l){U=D.usuarios.find(u=>u.login===l&&u.ativo!==false)||null;if(U)MODO=U.perfil==='piloto'?'piloto':'app'}}catch(e){}if(!U){telaLogin();return}render()}
 boot();
 </script></body></html>
