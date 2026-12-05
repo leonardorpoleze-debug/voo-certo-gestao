@@ -4,4 +4,4 @@ Painel de gestão para empresa de aplicação com drone agrícola (1 drone): age
 
 Arquivo único (`index.html`). Os dados ficam salvos no navegador de quem usa (localStorage), não no site.
 
-Demonstração: usuário `carlos`, senha `1234` (app do piloto: `piloto` / `1234`).
+No primeiro acesso o sistema pede os dados da empresa e cria o seu usuário e senha (guardados só no aparelho, com hash). Há um link para abrir um exemplo com dados fictícios.

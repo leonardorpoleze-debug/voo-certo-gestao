@@ -111,7 +111,7 @@ tr.click{cursor:pointer}
 @media print{nav.lado,.noprint,#toasts{display:none!important}.app{display:block}.card{box-shadow:none;border:1px solid #ccc}}
 </style></head><body><script>
 /* ===================== UTILITÁRIOS ===================== */
-const CHAVE='voocerto_gestao_v2';
+const CHAVE='voocerto_gestao_v3';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const soma=(a,f)=>a.reduce((s,x)=>s+(+(f?f(x):x)||0),0);
@@ -260,15 +260,6 @@ function moverDemo(){if(!D.demo||!D.geradoEm)return;const n=difDias(hoje(),D.ger
  const mv=v=>typeof v==='string'&&re.test(v)?addDias(v.slice(0,10),n)+v.slice(10):Array.isArray(v)?v.map(mv):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,mv(x)])):v;D=mv(D);D.geradoEm=hoje();salvar()}
 const tema=t=>{document.documentElement.dataset.tema=t;try{localStorage.setItem('vc2_tema',t)}catch(e){}};
 try{tema(localStorage.getItem('vc2_tema')||'claro')}catch(e){}
-function telaLogin(msg){MODO='app';document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrar()">
- <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Voo Certo</h1><div class="muted small">Gestão para empresa de aplicação com drone</div></div></div>
- <label class="f">Usuário<input id="lg-u" autocomplete="username" autocapitalize="none" required></label>
- <label class="f">Senha<input id="lg-s" type="password" autocomplete="current-password" required></label>
- ${msg?`<div class="tag no" style="justify-self:start">${esc(msg)}</div>`:''}
- <button class="btn" style="justify-content:center">Entrar</button>
- <div class="muted small">Demonstração: usuário <b>carlos</b>, senha <b>1234</b>. Para o app de campo, use <b>piloto</b> / <b>1234</b>.</div></form></div><div id="toasts"></div>`;setTimeout(()=>$('#lg-u')&&$('#lg-u').focus(),30)}
-function entrar(){const u=$('#lg-u').value.trim().toLowerCase(),s=$('#lg-s').value;const x=D.usuarios.find(z=>z.login===u&&z.senha===s&&z.ativo!==false);if(!x){telaLogin('Usuário ou senha incorretos');return}
- U=x;try{sessionStorage.setItem('vc2_u',x.login)}catch(e){}registrar('Entrou no sistema');salvar();MODO=x.perfil==='piloto'?'piloto':'app';render()}
 function sair(){registrar('Saiu');salvar();U=null;try{sessionStorage.removeItem('vc2_u')}catch(e){}telaLogin()}
 
 /* ===================== UI BASE ===================== */
@@ -314,7 +305,7 @@ function render(){if(!U){telaLogin();return}if(MODO==='piloto'){renderPiloto();r
  ${ab.map(([k,n])=>`<button class="${ABA===k?'on':''}" onclick="ir('${k}')">${ic(k)}<span class="t">${n}</span>${k==='painel'&&lemb?`<span class="bdg">${lemb}</span>`:''}</button>`).join('')}
  <div class="pe"><button onclick="MODO='piloto';render()">${ic('piloto')}<span class="t">App do piloto</span></button><button onclick="tema(document.documentElement.dataset.tema==='escuro'?'claro':'escuro');render()">${ic('tema')}<span class="t">Claro / escuro</span></button><button onclick="sair()">${ic('sair')}<span class="t">Sair (${esc(U.nome.split(' ')[0])})</span></button></div></nav>
  <main id="main">${(VIEWS[ABA]||(()=>''))()}</main></div><div id="modal"></div><div id="toasts"></div>`;
- if(POS[ABA])POS[ABA]()}
+ if(POS[ABA])POS[ABA]();if(TP>=0)mostrarTour()}
 function ir(a){ABA=a;render();window.scrollTo(0,0)}
 
 /* ===================== LEMBRETES ===================== */
@@ -329,7 +320,7 @@ function saldoAtual(){return soma(D.lanc.filter(l=>l.pago),l=>l.tipo==='entrada'
 VIEWS.painel=()=>{const H=hoje(),ym=H.slice(0,7);const m=mesStats(ym);const prox=D.agenda.filter(a=>a.status==='Agendada'&&a.data>=H).sort((a,b)=>(a.data+a.hora)<(b.data+b.hora)?-1:1);
  const aRec=D.lanc.filter(l=>l.tipo==='entrada'&&!l.pago);const venc=aRec.filter(l=>l.venc<H);const aPag=D.lanc.filter(l=>l.tipo==='saida'&&!l.pago&&l.venc<=addDias(H,15));const lem=lembretes();const k=calcCustos();
  const meses=[...Array(6)].map((_,i)=>{const ym2=addMeses(H.slice(0,8)+'15',i-5).slice(0,7);return{ym:ym2,...mesStats(ym2)}});const mx=Math.max(1,...meses.map(x=>Math.max(x.ent,x.sai)));
- return`<div class="topo"><div><h1>Bom dia, ${esc(U.nome.split(' ')[0])}</h1><p>${semana(H)}, ${fD(H)} · resumo da ${esc(D.empresa.nome)}</p></div><div class="flex"><button class="btn" onclick="novoAgendamento()">${ic('mais')}Agendar aplicação</button><button class="btn sec" onclick="novoOrcamento()">${ic('orcamentos')}Novo orçamento</button></div></div>
+ return`<div class="topo"><div><h1>${(h=>h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')(new Date().getHours())}, ${esc(U.nome.split(' ')[0])}</h1><p>${semana(H)}, ${fD(H)} · resumo da ${esc(D.empresa.nome)}</p></div><div class="flex"><button class="btn" onclick="novoAgendamento()">${ic('mais')}Agendar aplicação</button><button class="btn sec" onclick="novoOrcamento()">${ic('orcamentos')}Novo orçamento</button></div></div>
  <div class="kpis">${kpi('Saldo em conta',R$(saldoAtual()),'entradas menos saídas pagas',saldoAtual()<0?'ruim':'')}${kpi('Recebido em '+MESL[+ym.slice(5)-1],R$(soma(D.lanc.filter(l=>l.tipo==='entrada'&&l.pago&&l.cat!=='Aporte'&&(l.venc||l.data).startsWith(ym)),l=>l.valor)),N(m.ha)+' ha aplicados · '+m.n+' serviços')}${kpi('A receber',R$(soma(aRec,l=>l.valor)),venc.length?R$(soma(venc,l=>l.valor))+' vencido':'nada vencido',venc.length?'ruim':'')}${kpi('Resultado do mês',R$(m.res),'serviços faturados menos despesas',m.res>=0?'bom':'ruim')}${kpi('Lucro por hectare',R$(k.lucroHa,2),'custo real '+R$(k.custoHa,2)+'/ha',k.lucroHa>0?'bom':'ruim')}</div>
  <div class="g21"><div>${card('Próximas aplicações',prox.length?prox.slice(0,6).map(a=>{const p=prop(a.prop);return`<div class="item" style="cursor:pointer" onclick="verAgendamento('${a.id}')"><div class="dt">${a.data.slice(8,10)}<small>${MES[+a.data.slice(5,7)-1]} · ${a.hora}</small></div><div class="grow"><b>${esc(p.nome)}</b> <span class="muted small">${esc(cli(p.cliente).nome)} · ${esc(p.cidade)}/${esc(p.uf)}</span><div class="small">${a.itens.map(i=>tagTipo(i.tipo)+' '+esc(i.cultura)+' · '+N(i.ha,1)+' ha').join('<br>')}</div></div><div id="cl-${a.id}" class="small"><span class="tag cz">clima…</span></div></div>`}).join(''):'<div class="vazio">Nenhuma aplicação agendada.</div>',`<button class="btn sec mini" onclick="ir('agenda')">Ver agenda</button>`)}
  ${card('Entradas e saídas nos últimos 6 meses',`<div class="barras">${meses.map(x=>`<div class="l"><span>${MESL[+x.ym.slice(5)-1].slice(0,3)}/${x.ym.slice(2,4)}</span><div class="tr" style="height:auto;background:none"><i style="width:${x.ent/mx*100}%;background:var(--verde)"></i><i style="width:${x.sai/mx*100}%;background:var(--amb)"></i></div><span class="num small"><b style="color:${x.res>=0?'var(--verde)':'var(--verm)'}">${R$(x.res)}</b></span></div>`).join('')}</div><div class="leg"><span><i style="background:var(--verde)"></i>Entradas (serviços)</span><span><i style="background:var(--amb)"></i>Saídas</span><span>Número à direita: resultado do mês</span></div>`)}</div>
@@ -359,7 +350,7 @@ function lerItens(){return[...document.querySelectorAll('#itens .it')].map(e=>({
 const DL=`<datalist id="dl-cult">${CULTURAS.map(c=>`<option>${c}</option>`).join('')}</datalist>`;
 function selProp(sel){return`<select id="ag-p" onchange="atuValor&&atuValor()">${D.clientes.map(c=>`<optgroup label="${esc(c.nome)}">${D.props.filter(p=>p.cliente===c.id).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.nome)} — ${esc(p.cidade)}/${esc(p.uf)}</option>`).join('')}</optgroup>`).join('')}</select>`}
 let atuValor=null;
-function novoAgendamento(data,base){const a=base||{id:null,prop:D.props[0].id,data:data||addDias(hoje(),1),hora:'06:00',itens:[{cultura:prop(D.props[0].id).culturas[0],tipo:'Fungicida',un:'L/ha',calda:12,ha:10}],valor:0,status:'Agendada',obs:''};
+function novoAgendamento(data,base){if(!D.props.length){semProp();return}const a=base||{id:null,prop:D.props[0].id,data:data||addDias(hoje(),1),hora:'06:00',itens:[{cultura:prop(D.props[0].id).culturas[0],tipo:'Fungicida',un:'L/ha',calda:12,ha:10}],valor:0,status:'Agendada',obs:''};
  atuValor=()=>{const ha=soma(lerItens(),i=>i.ha);const v=$('#ag-v');if(v&&!v.dataset.mexeu)v.value=Math.round(ha*D.custos.precoHa);const p=prop($('#ag-p').value);$('#ag-info').innerHTML=`${N(ha,1)} ha · cerca de ${N(ha/D.custos.haHora,1)} h de voo · ${N(soma(lerItens(),i=>i.ha*i.calda))} L de calda`};
  modal(a.id?'Editar agendamento':'Agendar aplicação',`${DL}<div class="form"><label class="f w2">Propriedade${selProp(a.prop)}</label><label class="f">Data<input id="ag-d" type="date" value="${a.data}"></label><label class="f">Hora<input id="ag-h" type="time" value="${a.hora}"></label></div>
  <h3 style="margin:14px 0 8px">O que vai aplicar</h3>${itensForm(a.itens)}
@@ -409,7 +400,7 @@ function salvarCliente(id){const o={nome:$('#ec-n').value.trim(),tel:$('#ec-t').
  if(id)Object.assign(cli(id),o);else{id=uid('c');D.clientes.push({id,desde:hoje(),...o})}registrar('Salvou cliente '+o.nome);salvar();fechar();render();toast('Cliente salvo');if(!D.props.some(p=>p.cliente===id))setTimeout(()=>editarProp(null,id),200)}
 function excluirCliente(id){if(D.props.some(p=>p.cliente===id&&D.apls.some(a=>a.prop===p.id))){toast('Este cliente tem aplicações no histórico e não pode ser excluído','at');return}confirmar('Excluir cliente','O cliente e as propriedades dele saem do cadastro.',()=>{D.props=D.props.filter(p=>p.cliente!==id);D.clientes=D.clientes.filter(c=>c.id!==id);registrar('Excluiu cliente');salvar();render()},'Excluir')}
 let MP=null,MK=null;
-function editarProp(id,cid){const p=id?prop(id):{cliente:cid||D.clientes[0].id,nome:'',cidade:cli(cid||D.clientes[0].id).cidade,uf:cli(cid||D.clientes[0].id).uf,lat:null,lon:null,area:'',culturas:[],obs:''};
+function editarProp(id,cid){if(!id&&!D.clientes.length){fechar();toast('Primeiro cadastre o cliente. Depois a propriedade dele.','at');setTimeout(()=>editarCliente(),50);return}const p=id?prop(id):{cliente:cid||D.clientes[0].id,nome:'',cidade:cli(cid||D.clientes[0].id).cidade,uf:cli(cid||D.clientes[0].id).uf,lat:null,lon:null,area:'',culturas:[],obs:''};
  modal(id?'Editar propriedade':'Nova propriedade',`${DL}<div class="form"><label class="f">Cliente<select id="ep-c">${D.clientes.map(c=>`<option value="${c.id}" ${c.id===p.cliente?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label><label class="f">Nome da propriedade<input id="ep-n" value="${esc(p.nome)}" placeholder="Sítio, fazenda…"></label><label class="f">Área total (ha)<input id="ep-a" type="number" step="0.1" value="${p.area}"></label><label class="f w2">Culturas (separe por vírgula)<input id="ep-cu" value="${esc(p.culturas.join(', '))}" placeholder="Café conilon, Cacau"></label></div>
  <h3 style="margin:14px 0 6px">Localização</h3><div class="form"><label class="f">Cidade<input id="ep-ci" value="${esc(p.cidade)}"></label><label class="f">UF<input id="ep-u" value="${esc(p.uf)}" maxlength="2"></label><label class="f">Latitude<input id="ep-la" value="${p.lat??''}" oninput="moverPino()"></label><label class="f">Longitude<input id="ep-lo" value="${p.lon??''}" oninput="moverPino()"></label></div>
  <div class="flex" style="margin:10px 0"><button type="button" class="btn sec mini" onclick="buscarCidade()">${ic('mapa')}Achar a cidade no mapa</button><button type="button" class="btn sec mini" onclick="usarGPS()">${ic('alvo')}Estou na propriedade: usar meu GPS</button><span class="small muted">ou clique no mapa para marcar o ponto</span></div>
@@ -453,7 +444,7 @@ VIEWS.orcamentos=()=>{const L=[...D.orcs].sort((a,b)=>a.data<b.data?1:-1);const 
  <div class="kpis">${kpi('Em aberto',ab.length,R$(soma(ab,o=>calcOrc(o).total))+' esperando resposta')}${kpi('Aprovados',ap.length,R$(soma(ap,o=>calcOrc(o).total))+' fechados','bom')}${kpi('Taxa de aprovação',dec.length?Math.round(ap.length/dec.length*100)+'%':'—','dos que já tiveram resposta')}</div>
  ${card('Todos os orçamentos',L.length?`<div class="tb"><table><thead><tr><th>Nº</th><th>Data</th><th>Cliente / propriedade</th><th>O que</th><th class="num">Hectares</th><th class="num">Total</th><th>Situação</th></tr></thead><tbody>${L.map(o=>{const k=calcOrc(o);const p=prop(o.prop);const venc=o.status==='Enviado'&&difDias(hoje(),o.data)>o.validade;return`<tr class="click" onclick="verOrc('${o.id}')"><td><b>${esc(o.num)}</b></td><td>${fDc(o.data)}</td><td>${esc(cli(o.cliente).nome)}<div class="small muted">${esc(p.nome)}</div></td><td class="small">${o.itens.map(i=>tagTipo(i.tipo)+' '+esc(i.cultura)).join('<br>')}</td><td class="num">${N(k.ha,1)}</td><td class="num"><b>${R$(k.total)}</b></td><td><span class="tag ${ST_ORC[o.status]}">${o.status}</span>${venc?' <span class="tag at">validade vencida</span>':''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="vazio">Nenhum orçamento ainda.</div>')}`};
 function proxNumOrc(){const n=Math.max(0,...D.orcs.map(o=>+String(o.num).replace(/\D/g,'')||0))+1;return'ORC-'+String(n).padStart(3,'0')}
-function novoOrcamento(cid,base){fechar();const c=D.custos;const p0=cid?D.props.find(p=>p.cliente===cid)||D.props[0]:D.props[0];
+function novoOrcamento(cid,base){fechar();if(!D.props.length){semProp();return}const c=D.custos;const p0=cid?D.props.find(p=>p.cliente===cid)||D.props[0]:D.props[0];
  const o=base||{id:null,num:proxNumOrc(),prop:p0.id,data:hoje(),validade:15,itens:[{cultura:p0.culturas[0]||'',tipo:'Fungicida',un:'L/ha',dose:0.5,calda:12,ha:10}],cobranca:c.cobranca,precoHa:c.precoHa,precoHora:c.precoHora,km:60,precoKm:c.precoKm,desconto:0,status:'Rascunho',obs:''};
  atuValor=atuOrc;
  setTimeout(()=>{modal(o.id?'Editar orçamento '+esc(o.num):'Novo orçamento '+esc(o.num),`${DL}<div class="form"><label class="f w2">Cliente e propriedade${selProp(o.prop)}</label><label class="f">Data<input id="or-d" type="date" value="${o.data}"></label><label class="f">Validade (dias)<input id="or-val" type="number" value="${o.validade}"></label></div>
@@ -585,20 +576,13 @@ VIEWS.acessos=()=>`<div class="topo"><div><h1>Acessos</h1><p>Quem entra no siste
  ${card('Usuários',`<div class="tb"><table><thead><tr><th>Nome</th><th>Login</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${D.usuarios.map((u,i)=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]}</td><td>${u.ativo===false?'<span class="tag no">bloqueado</span>':'<span class="tag ok">ativo</span>'}</td><td><button class="btn sec mini" onclick="editarUsuario(${i})">${ic('lapis')}Editar</button></td></tr>`).join('')}</tbody></table></div>`)}
  <div class="g2">${card('Dados da empresa',`<div class="form">${[['nome','Nome da empresa'],['doc','CNPJ / CPF'],['tel','Telefone'],['cidade','Cidade'],['uf','UF']].map(([k,n])=>`<label class="f">${n}<input value="${esc(D.empresa[k]||'')}" onchange="D.empresa['${k}']=this.value;salvar()"></label>`).join('')}</div><p class="small muted">Esses dados saem no cabeçalho dos orçamentos e relatórios.</p>`)}
  ${card('Cópia de segurança',`<p class="small">Os dados ficam guardados neste aparelho. Faça uma cópia de vez em quando.</p><div class="flex"><button class="btn sec" onclick="backup()">Baixar cópia</button><label class="btn sec" style="cursor:pointer">Restaurar cópia<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label></div>
- <p class="small" style="margin-top:14px">${D.demo?'Agora você está vendo <b>dados de exemplo</b>. Quando for usar de verdade, comece do zero.':'Você está usando seus dados reais.'}</p><div class="flex"><button class="btn verm" onclick="zerar()">Começar do zero</button><button class="btn sec" onclick="confirmar('Recarregar exemplo','Os dados atuais serão trocados pelos dados de exemplo.',()=>{D=gerarDemo();salvar();render()})">Recarregar exemplo</button></div>`)}</div>
+ <p class="small" style="margin-top:14px">${D.demo?'Agora você está vendo <b>dados de exemplo</b>. Quando for usar de verdade, comece do zero.':'Você está usando seus dados reais.'}</p><div class="flex"><button class="btn verm" onclick="zerar()">${D.demo?'Sair do exemplo e começar o meu':'Apagar tudo e começar do zero'}</button></div>`)}</div>
  ${card('Histórico de ações',`<div class="tb" style="max-height:340px;overflow:auto"><table><tbody>${[...D.log].reverse().slice(0,80).map(l=>`<tr><td class="small muted" style="white-space:nowrap">${fD(l.ts.slice(0,10))} ${l.ts.slice(11)}</td><td class="small"><b>${esc(l.user)}</b></td><td class="small">${esc(l.acao)}</td></tr>`).join('')}</tbody></table></div>`)}`;
-function editarUsuario(i){const u=i!=null?D.usuarios[i]:{nome:'',login:'',senha:'',perfil:'financeiro'};
- modal(i!=null?'Editar usuário':'Novo usuário',`<div class="form"><label class="f">Nome<input id="us-n" value="${esc(u.nome)}"></label><label class="f">Login<input id="us-l" value="${esc(u.login)}" autocapitalize="none"></label><label class="f">Senha<input id="us-s" value="${esc(u.senha)}"></label><label class="f">Pode ver<select id="us-p">${Object.entries(PERFIS).map(([k,n])=>`<option value="${k}" ${k===u.perfil?'selected':''}>${n}</option>`).join('')}</select></label>${i!=null?`<label class="f">Situação<select id="us-a"><option value="1">Ativo</option><option value="0" ${u.ativo===false?'selected':''}>Bloqueado</option></select></label>`:''}</div>`,`<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarUsuario(${i??'null'})">Salvar</button>`)}
-function salvarUsuario(i){const o={nome:$('#us-n').value.trim(),login:$('#us-l').value.trim().toLowerCase(),senha:$('#us-s').value,perfil:$('#us-p').value};if(!o.nome||!o.login||!o.senha){toast('Preencha nome, login e senha','no');return}
- if(D.usuarios.some((u,k)=>u.login===o.login&&k!==i)){toast('Já existe esse login','no');return}if($('#us-a'))o.ativo=$('#us-a').value==='1';
- if(i!=null){if(D.usuarios[i]===U&&o.perfil!=='dono'&&!D.usuarios.some((u,k)=>k!==i&&u.perfil==='dono')){toast('Precisa existir ao menos um dono','no');return}Object.assign(D.usuarios[i],o)}else D.usuarios.push(o);registrar('Salvou usuário '+o.login);salvar();fechar();render();toast('Usuário salvo')}
 function backup(){const t=JSON.stringify(D);if(EMBUTIDO){modal('Cópia de segurança',`<div class="aviso">Dentro do link do Claude o download é bloqueado. Copie o texto abaixo e guarde num arquivo, ou abra o sistema pelo arquivo HTML.</div><textarea style="width:100%;height:240px" readonly onclick="this.select()">${esc(t)}</textarea>`);return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='voo-certo-copia-'+hoje()+'.json';a.click();registrar('Baixou cópia de segurança')}
 function restaurar(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);if(x.versao!==2)throw 0;D=x;salvar();toast('Cópia restaurada');render()}catch(e){toast('Arquivo inválido','no')}})}
-function zerar(){confirmar('Começar do zero','Apaga clientes, agenda, financeiro e histórico de exemplo. Ficam só os custos (para você ajustar), o drone e os usuários. Faça uma cópia antes se quiser guardar.',()=>{const n={versao:2,demo:false,geradoEm:hoje(),empresa:{...D.empresa,nome:'Minha empresa'},usuarios:D.usuarios,clientes:[],props:[],apls:[],agenda:[],orcs:[],lanc:[],log:[],checkExec:[],custos:D.custos,drones:D.drones.slice(0,1).map(d=>({...d,horas:0,baterias:d.baterias.map(b=>({...b,ciclos:0,saude:100}))})),manut:[],equipe:D.equipe.slice(0,2).map(p=>({...p,certs:[]})),checks:D.checks};D=n;registrar('Começou do zero');salvar();ABA='acessos';render();toast('Pronto. Cadastre o nome da empresa e o primeiro cliente.')},'Apagar e começar')}
-
 /* ===================== GUIA ===================== */
-VIEWS.guia=()=>`<div class="topo"><div><h1>Guia rápido</h1><p>Como usar o sistema no dia a dia.</p></div></div>
+VIEWS.guia=()=>`<div class="topo"><div><h1>Guia rápido</h1><p>Como usar o sistema no dia a dia.</p></div><button class="btn" onclick="tour(0)">Ver o passo a passo de novo</button></div>
  <div class="g2">${[['1. Cadastre clientes e propriedades','Em <b>Clientes e propriedades</b>, cadastre o produtor e cada sítio ou fazenda. Marque o ponto no mapa (clique no mapa, arraste o pino ou use o GPS quando estiver na propriedade). Com o ponto marcado, o sistema abre a rota no Google Maps e busca o clima do lugar certo.'],
  ['2. Faça o orçamento','Em <b>Orçamentos</b>, escolha a propriedade, as culturas (pode ser mais de uma, como café e cacau), os hectares e a calda. O sistema calcula horas de voo, calda total e preço, e mostra só para você quanto sobra de lucro. Mande em PDF ou pelo WhatsApp.'],
  ['3. Agende e confira o clima','Quando o cliente aprovar, o orçamento vira agendamento. Na agenda, cada serviço mostra a previsão do tempo no local, no dia e na hora: vento, rajada, chuva, umidade, nuvens e temperatura, com um aviso se está bom para aplicar.'],
@@ -634,6 +618,93 @@ function salvarCk(ag){const C=getChecks();const b=[...document.querySelectorAll(
  if(falhas.length)confirmar('Faltam itens',`${falhas.length} itens não foram conferidos: ${esc(falhas.join(', '))}. Salvar mesmo assim?`,go,'Salvar assim');else go()}
 
 /* ===================== INÍCIO ===================== */
-function boot(){D=carregar();if(!D){D=gerarDemo();salvar()}moverDemo();try{const l=sessionStorage.getItem('vc2_u');if(l){U=D.usuarios.find(u=>u.login===l&&u.ativo!==false)||null;if(U)MODO=U.perfil==='piloto'?'piloto':'app'}}catch(e){}render()}
+/* ===================== SENHAS (guardadas só neste aparelho, com hash) ===================== */
+async function hashSenha(s,sal){const t=sal+':'+s;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=2166136261;for(const ch of t){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return'f'+(h>>>0).toString(16)}}
+async function definirSenha(u,s){u.sal=Math.random().toString(36).slice(2,12);u.senhaHash=await hashSenha(s,u.sal);delete u.senha}
+async function confereSenha(u,s){if(u.senhaHash)return(await hashSenha(s,u.sal))===u.senhaHash;return u.senha===s}
+
+/* ===================== LOGIN ===================== */
+function telaLogin(msg){MODO='app';TP=-1;document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrar()">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">${esc(D.demo?'Voo Certo':D.empresa.nome)}</h1><div class="muted small">Voo Certo · gestão de aplicação com drone</div></div></div>
+ <label class="f">Usuário<input id="lg-u" autocomplete="username" autocapitalize="none" required></label>
+ <label class="f">Senha<input id="lg-s" type="password" autocomplete="current-password" required></label>
+ ${msg?`<div class="tag no" style="justify-self:start">${esc(msg)}</div>`:''}
+ <button class="btn" style="justify-content:center">Entrar</button>
+ ${D.demo?`<div class="muted small">Exemplo com dados fictícios: usuário <b>carlos</b>, senha <b>1234</b>. <a href="#" onclick="event.preventDefault();zerar()">Sair do exemplo e começar o meu</a></div>`:`<div class="muted small">Esqueceu a senha? Outro usuário com perfil de dono pode trocar em Acessos.</div>`}</form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#lg-u')&&$('#lg-u').focus(),30)}
+async function entrar(){const u=$('#lg-u').value.trim().toLowerCase(),s=$('#lg-s').value;const x=D.usuarios.find(z=>z.login===u&&z.ativo!==false);if(!x||!(await confereSenha(x,s))){telaLogin('Usuário ou senha incorretos');return}
+ U=x;try{sessionStorage.setItem('vc2_u',x.login)}catch(e){}registrar('Entrou no sistema');salvar();MODO=x.perfil==='piloto'?'piloto':'app';ABA='painel';if(!x.tour&&x.perfil!=='piloto'){TP=0}render()}
+
+/* ===================== PRIMEIRO ACESSO ===================== */
+function telaSetup(msg){MODO='app';document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();criarSistema()" style="max-width:560px">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Bem-vindo ao Voo Certo</h1><div class="muted small">Primeiro acesso: 1 minuto para deixar o sistema com a sua cara.</div></div></div>
+ <div class="form"><label class="f">Seu nome<input id="su-nome" required placeholder="Ex.: João da Silva"></label><label class="f">Nome da empresa<input id="su-emp" required placeholder="Ex.: Silva Drone Agro"></label>
+ <label class="f">CNPJ ou CPF (opcional)<input id="su-doc"></label><label class="f">Telefone / WhatsApp<input id="su-tel" inputmode="tel" placeholder="(27) 99999-9999"></label>
+ <label class="f">Cidade da base<input id="su-cid" required placeholder="Ex.: Águia Branca"></label><label class="f">UF<input id="su-uf" required maxlength="2" placeholder="ES" style="text-transform:uppercase"></label>
+ <label class="f">Modelo do drone<input id="su-dr" placeholder="Ex.: DJI Agras T50"></label><label class="f">Quantas baterias<input id="su-bat" type="number" min="0" value="3"></label>
+ <label class="f">Quanto pagou no drone (R$)<input id="su-val" type="number" placeholder="opcional"></label></div>
+ <div style="border-top:1px solid var(--linha);padding-top:12px"><b>Seu acesso</b><div class="muted small">A senha fica guardada só neste aparelho, de forma protegida.</div></div>
+ <div class="form"><label class="f">Usuário<input id="su-u" required autocapitalize="none" autocomplete="username" placeholder="Ex.: joao"></label><label class="f">Senha<input id="su-s" type="password" required autocomplete="new-password" minlength="4"></label><label class="f">Repita a senha<input id="su-s2" type="password" required autocomplete="new-password"></label></div>
+ ${msg?`<div class="tag no" style="justify-self:start">${esc(msg)}</div>`:''}
+ <button class="btn" style="justify-content:center">Criar e começar</button>
+ <div class="muted small">Quer só mostrar como funciona? <a href="#" onclick="event.preventDefault();abrirExemplo()">Abrir um exemplo com dados fictícios</a></div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#su-nome')&&$('#su-nome').focus(),30)}
+async function criarSistema(){const v=id=>$('#'+id).value.trim();const login=v('su-u').toLowerCase().replace(/\s+/g,'');const s=$('#su-s').value;
+ if(s.length<4){telaSetupMsg('A senha precisa ter pelo menos 4 caracteres');return}if(s!==$('#su-s2').value){telaSetupMsg('As duas senhas não são iguais');return}
+ const btn=document.querySelector('#login .btn');btn.disabled=true;btn.textContent='Preparando…';
+ const cid=v('su-cid'),uf=v('su-uf').toUpperCase();let lat=-19.5,lon=-40.6;try{const r=await Promise.race([geocodificar(cid),new Promise(ok=>setTimeout(()=>ok(null),5000))]);const g=Array.isArray(r)&&(r.find(x=>(UF[x.uf]||x.uf)===uf)||r[0]);if(g){lat=g.lat;lon=g.lon}}catch(e){}
+ const custos=gerarDemo().custos;const val=+$('#su-val').value||0;if(val)custos.droneValor=val;
+ const nb=clamp(+$('#su-bat').value||0,0,20);
+ D={versao:2,demo:false,geradoEm:hoje(),empresa:{nome:v('su-emp'),cidade:cid,uf,lat,lon,tel:v('su-tel'),doc:v('su-doc')},usuarios:[],clientes:[],props:[],apls:[],agenda:[],orcs:[],lanc:[],log:[],checkExec:[],custos,
+  drones:[{id:'dr1',nome:'Drone 1',modelo:v('su-dr')||'Drone agrícola',serie:'',compra:hoje(),valor:val||custos.droneValor,horas:0,sisant:'',tanque:40,baterias:[...Array(nb)].map((_,i)=>({id:'B'+(i+1),ciclos:0,saude:100}))}],
+  manut:[],equipe:[{id:'p1',nome:v('su-nome'),funcao:'Piloto e dono',tel:v('su-tel'),certs:[]}]};
+ const u={login,nome:v('su-nome'),perfil:'dono'};await definirSenha(u,s);D.usuarios.push(u);U=u;try{sessionStorage.setItem('vc2_u',login)}catch(e){}
+ registrar('Criou o sistema');salvar();MODO='app';ABA='painel';TP=0;render()}
+function telaSetupMsg(m){let e=$('#su-msg');if(!e){e=document.createElement('div');e.id='su-msg';e.className='tag no';e.style.justifySelf='start';document.querySelector('#login .btn').before(e)}e.textContent=m}
+function abrirExemplo(){D=gerarDemo();salvar();telaLogin()}
+function zerar(){const go=()=>{try{localStorage.removeItem(CHAVE);sessionStorage.removeItem('vc2_u')}catch(e){}D=null;U=null;TP=-1;telaSetup()};
+ if(D&&!D.demo){confirmar('Começar do zero','Isso apaga <b>todos</b> os dados deste aparelho: clientes, agenda, financeiro e usuários. Baixe uma cópia de segurança antes se quiser guardar. Não dá para desfazer.',go,'Apagar tudo');return}go()}
+
+/* ===================== USUÁRIOS ===================== */
+function editarUsuario(i){const u=i!=null?D.usuarios[i]:{nome:'',login:'',perfil:'financeiro'};
+ modal(i!=null?'Editar usuário':'Novo usuário',`<div class="form"><label class="f">Nome<input id="us-n" value="${esc(u.nome)}"></label><label class="f">Usuário (login)<input id="us-l" value="${esc(u.login)}" autocapitalize="none"></label><label class="f">${i!=null?'Nova senha':'Senha'}<input id="us-s" type="password" autocomplete="new-password" placeholder="${i!=null?'deixe em branco para não mudar':'mínimo 4 caracteres'}"></label><label class="f">Pode ver<select id="us-p">${Object.entries(PERFIS).map(([k,n])=>`<option value="${k}" ${k===u.perfil?'selected':''}>${n}</option>`).join('')}</select></label>${i!=null?`<label class="f">Situação<select id="us-a"><option value="1">Ativo</option><option value="0" ${u.ativo===false?'selected':''}>Bloqueado</option></select></label>`:''}</div>`,`<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarUsuario(${i??'null'})">Salvar</button>`)}
+async function salvarUsuario(i){const o={nome:$('#us-n').value.trim(),login:$('#us-l').value.trim().toLowerCase().replace(/\s+/g,''),perfil:$('#us-p').value};const s=$('#us-s').value;
+ if(!o.nome||!o.login){toast('Preencha nome e usuário','no');return}if(i==null&&s.length<4){toast('A senha precisa ter pelo menos 4 caracteres','no');return}if(s&&s.length<4){toast('A senha precisa ter pelo menos 4 caracteres','no');return}
+ if(D.usuarios.some((u,k)=>u.login===o.login&&k!==i)){toast('Já existe esse usuário','no');return}if($('#us-a'))o.ativo=$('#us-a').value==='1';
+ const donos=D.usuarios.filter((u,k)=>k!==i&&u.perfil==='dono'&&u.ativo!==false).length;if(i!=null&&D.usuarios[i].perfil==='dono'&&(o.perfil!=='dono'||o.ativo===false)&&!donos){toast('Precisa existir ao menos um dono ativo','no');return}
+ const alvo=i!=null?D.usuarios[i]:{};Object.assign(alvo,o);if(s)await definirSenha(alvo,s);if(i==null)D.usuarios.push(alvo);registrar('Salvou usuário '+o.login);salvar();fechar();render();toast('Usuário salvo')}
+
+/* ===================== PASSO A PASSO ===================== */
+let TP=-1;
+const TOUR=[
+ ['painel',null,'Bem-vindo ao Voo Certo','Vou te mostrar cada parte do sistema em uns 2 minutos. Use <b>Próximo</b> e <b>Voltar</b>. Se quiser ver de novo depois, é só abrir o <b>Guia</b>.'],
+ ['painel',null,'Painel','É o resumo do seu negócio: saldo em conta, o que entrou no mês, o que falta receber, as próximas aplicações com o clima e os clientes que já está na hora de chamar de novo. O número amarelo no menu mostra quantos clientes estão esperando contato.'],
+ ['clientes',null,'Clientes e propriedades','<b>Comece por aqui.</b> Cadastre o produtor e depois cada sítio ou fazenda dele. Marque o ponto no mapa: clique no mapa, arraste o pino ou use o <b>GPS</b> quando estiver na propriedade. Com o ponto marcado você abre a rota no Google Maps e vê o clima do lugar certo. Cada propriedade guarda o histórico do que foi aplicado em cada cultura.'],
+ ['orcamentos',null,'Orçamentos','Escolha a propriedade, as culturas (pode ser mais de uma, como café e cacau), os hectares, o produto e a calda. O sistema calcula as horas de voo, a calda total e o preço. Só você vê quanto sobra de lucro. Mande em <b>PDF</b> ou pelo <b>WhatsApp</b>. Quando o cliente aprovar, clique em <b>Aprovado</b> e ele vira agendamento.'],
+ ['agenda',null,'Agenda e clima','Clique num dia para agendar. Cada serviço mostra a previsão para o local, o dia e a hora: vento, rajada, chuva, umidade, nuvens e temperatura, com o aviso se está bom para aplicar. Depois do voo, clique em <b>Concluir aplicação</b>: entra no histórico, lança o valor a receber e cria o lembrete para chamar o cliente de novo daqui a alguns meses.'],
+ ['financeiro','resumo','Financeiro','Tudo numa tela só. No <b>Resumo</b> você vê o saldo e o fluxo de caixa das próximas semanas. Em <b>Lançamentos</b> você registra cada entrada e saída (combustível, peça, parcela) e marca o que já recebeu ou pagou.'],
+ ['financeiro','custos','Meus custos x preço','Coloque aqui quanto pagou no drone, nas baterias, no carro, quanto gasta de combustível e quanto vale a sua hora. <b>Deixei números de exemplo: troque pelos seus.</b> O sistema mostra quanto custa cada hectare e se o preço que você cobra dá lucro.'],
+ ['simulador',null,'Simulador','Teste sem medo: e se o mês for fraco? E se eu cobrar mais? E se o diesel subir? Ele também calcula quantas horas por mês você precisa voar para tirar a renda que quer.'],
+ ['frota',null,'Frota','O seu drone, as baterias com os ciclos e as manutenções. Registre cada conserto para saber quanto o drone custa de verdade por hora.'],
+ ['processos',null,'Processos e app do piloto','As listas de conferência antes do voo, do clima na hora e do encerramento. Você pode editar os itens. No campo, use o <b>App do piloto</b> (no menu, embaixo) pelo celular: mostra o serviço do dia, a rota, o clima e as listas.'],
+ ['equipe',null,'Equipe','Quem trabalha com você e os documentos com validade, como curso de aplicação, cadastro na ANAC e ART do agrônomo. O sistema avisa quando algo está para vencer.'],
+ ['acessos',null,'Acessos e cópia de segurança','Crie aqui o login de quem trabalha com você. Os dados ficam guardados <b>neste aparelho</b>: baixe uma <b>cópia de segurança</b> de vez em quando e restaure se trocar de celular ou computador.'],
+ ['painel',null,'Pronto!','Sugestão para começar: 1) ajuste os seus custos, 2) cadastre o primeiro cliente e a propriedade, 3) faça um orçamento.']];
+function passosTour(){const ok=abas().map(a=>a[0]);return TOUR.filter(s=>ok.includes(s[0]))}
+function tour(i){TP=i;fechar();const L=passosTour();const s=L[i];if(!s){fimTour();return}if(s[1])SUB[s[0]]=s[1];ABA=s[0];render();window.scrollTo(0,0)}
+function mostrarTour(){const L=passosTour();const s=L[TP];const v=$('#tour');if(v)v.remove();if(!s)return;
+ const b=document.querySelector(`nav.lado button[onclick="ir('${s[0]}')"]`);if(b){b.classList.add('tour-alvo');try{b.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}}
+ const ult=TP===L.length-1;const d=document.createElement('div');d.id='tour';d.innerHTML=`<div class="flex between"><span class="muted small">Passo ${TP+1} de ${L.length}</span><button class="btn sec mini" onclick="fimTour()">${ult?'Fechar':'Pular'}</button></div><h3 style="margin:6px 0">${s[2]}</h3><p style="margin:0 0 12px">${s[3]}</p>
+ <div class="flex between">${TP>0?`<button class="btn sec" onclick="tour(${TP-1})">Voltar</button>`:'<span></span>'}${ult?`<div class="flex"><button class="btn sec" onclick="fimTour();SUB.financeiro='custos';ir('financeiro')">Ajustar meus custos</button><button class="btn" onclick="fimTour();ir('clientes');setTimeout(()=>editarCliente(),80)">Cadastrar 1º cliente</button></div>`:`<button class="btn" onclick="tour(${TP+1})">Próximo</button>`}</div>
+ <div class="tour-pts">${L.map((_,k)=>`<i class="${k===TP?'on':''}"></i>`).join('')}</div>`;document.body.appendChild(d)}
+function fimTour(){TP=-1;const v=$('#tour');if(v)v.remove();document.querySelectorAll('.tour-alvo').forEach(e=>e.classList.remove('tour-alvo'));if(U&&!U.tour){U.tour=true;salvar()}}
+(()=>{const st=document.createElement('style');st.textContent=`#tour{position:fixed;right:20px;bottom:20px;width:400px;max-width:calc(100vw - 20px);background:var(--card);color:var(--txt);border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);z-index:900;border:2px solid var(--verde);font-size:15px;line-height:1.5}
+#tour .tour-pts{display:flex;gap:5px;justify-content:center;margin-top:12px}#tour .tour-pts i{width:7px;height:7px;border-radius:50%;background:var(--linha)}#tour .tour-pts i.on{background:var(--verde);width:18px;border-radius:4px}
+nav.lado button.tour-alvo{outline:3px solid #f5b700;outline-offset:-3px;animation:tpulse 1.4s ease-in-out infinite}@keyframes tpulse{50%{outline-color:rgba(245,183,0,.25)}}
+@media(max-width:860px){#tour{left:10px;right:10px;bottom:10px;width:auto}}`;document.head.appendChild(st)})();
+
+/* ===================== AVISO SEM CADASTRO ===================== */
+function semProp(){fechar();toast(D.clientes.length?'Cadastre primeiro uma propriedade do cliente (com o ponto no mapa).':'Primeiro cadastre o cliente e a propriedade dele.','at');ABA='clientes';render();setTimeout(()=>D.clientes.length?editarProp(null,D.clientes[0].id):editarCliente(),80)}
+
+/* ===================== INÍCIO ===================== */
+function boot(){D=carregar();if(!D){telaSetup();return}if(D.demo)moverDemo();try{const l=sessionStorage.getItem('vc2_u');if(l){U=D.usuarios.find(u=>u.login===l&&u.ativo!==false)||null;if(U)MODO=U.perfil==='piloto'?'piloto':'app'}}catch(e){}if(!U){telaLogin();return}render()}
 boot();
 </script></body></html>
