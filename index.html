@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voo Certo · Gestão</title><style>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123a27"><title>Voo Certo · Gestão</title><style>
 /* VOICE: painel de gestão calmo e direto, para o dono de uma empresa pequena de drone
    IDEA: caderno de campo organizado — cada cliente, propriedade e aplicação no seu lugar
    PICTURE: agenda e mapa de satélite das propriedades como peças principais
@@ -109,7 +109,12 @@ tr.click{cursor:pointer}
 .piloto input,.piloto select,.piloto textarea{background:#fff;color:#111}
 .piloto label.f{color:#cfe0d5}
 @media print{nav.lado,.noprint,#toasts{display:none!important}.app{display:block}.card{box-shadow:none;border:1px solid #ccc}}
-</style></head><body><script>
+/* tablet e toque */
+@media(min-width:601px) and (max-width:860px){nav.lado{position:static;flex-wrap:wrap;overflow:visible;gap:4px;padding:8px 10px}nav.lado .marca{width:100%;padding:2px 4px 4px}nav.lado button{padding:9px 12px}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:861px) and (max-width:1180px){.app{grid-template-columns:210px 1fr}nav.lado{padding:14px 8px}main{padding:18px 20px}}
+@media(pointer:coarse){input,select,textarea{font-size:16px}.btn{min-height:44px}.btn.mini{min-height:36px}nav.lado button{min-height:44px}.cal .d{cursor:pointer}}
+</style>
+</head><body><script>
 /* ===================== UTILITÁRIOS ===================== */
 const CHAVE='voocerto_gestao_v3';
 const $=s=>document.querySelector(s);
@@ -572,8 +577,9 @@ function salvarPessoa(id){const o={nome:$('#pe-n').value.trim(),funcao:$('#pe-f'
 
 /* ===================== ACESSOS ===================== */
 const PERFIS={dono:'Dono (vê tudo)',financeiro:'Financeiro e agenda',piloto:'Só app do piloto'};
-VIEWS.acessos=()=>`<div class="topo"><div><h1>Acessos</h1><p>Quem entra no sistema, com qual login, senha e o que pode ver.</p></div><button class="btn" onclick="editarUsuario()">${ic('mais')}Novo usuário</button></div>
- ${card('Usuários',`<div class="ok-box" style="margin-bottom:12px">Se esquecer a senha, use <b>Esqueci a senha</b> na tela de login com o seu código de recuperação. <button class="btn sec mini" onclick="codigoNovoAcessos()">Gerar meu código de recuperação</button></div>`+`<div class="tb"><table><thead><tr><th>Nome</th><th>Login</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${D.usuarios.map((u,i)=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]}</td><td>${u.ativo===false?'<span class="tag no">bloqueado</span>':'<span class="tag ok">ativo</span>'}</td><td><button class="btn sec mini" onclick="editarUsuario(${i})">${ic('lapis')}Editar</button></td></tr>`).join('')}</tbody></table></div>`)}
+function cardUsuarios(){return card('Usuários',`<div class="ok-box" style="margin-bottom:12px">Se esquecer a senha, use <b>Esqueci a senha</b> na tela de login com o seu código de recuperação. <button class="btn sec mini" onclick="codigoNovoAcessos()">Gerar meu código de recuperação</button></div>`+`<div class="tb"><table><thead><tr><th>Nome</th><th>Login</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${D.usuarios.map((u,i)=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]}</td><td>${u.ativo===false?'<span class="tag no">bloqueado</span>':'<span class="tag ok">ativo</span>'}</td><td><button class="btn sec mini" onclick="editarUsuario(${i})">${ic('lapis')}Editar</button></td></tr>`).join('')}</tbody></table></div>`)}
+VIEWS.acessos=()=>`<div class="topo"><div><h1>Acessos</h1><p>Quem entra no sistema, com qual login, senha e o que pode ver.</p></div><button class="btn" onclick="editarUsuario()">${ic('mais')}${NUVEM?'Convidar pessoa':'Novo usuário'}</button></div>
+ ${cardUsuarios()}
  <div class="g2">${card('Dados da empresa',`<div class="form">${[['nome','Nome da empresa'],['doc','CNPJ / CPF'],['tel','Telefone'],['cidade','Cidade'],['uf','UF']].map(([k,n])=>`<label class="f">${n}<input value="${esc(D.empresa[k]||'')}" onchange="D.empresa['${k}']=this.value;salvar()"></label>`).join('')}</div><p class="small muted">Esses dados saem no cabeçalho dos orçamentos e relatórios.</p>`)}
  ${card('Cópia de segurança',`<p class="small">Os dados ficam guardados neste aparelho. Faça uma cópia de vez em quando.</p><div class="flex"><button class="btn sec" onclick="backup()">Baixar cópia</button><label class="btn sec" style="cursor:pointer">Restaurar cópia<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label></div>
  <p class="small" style="margin-top:14px">${D.demo?'Agora você está vendo <b>dados de exemplo</b>. Quando for usar de verdade, comece do zero.':'Você está usando seus dados reais.'}</p><div class="flex"><button class="btn verm" onclick="zerar()">${D.demo?'Sair do exemplo e começar o meu':'Apagar tudo e começar do zero'}</button></div>`)}</div>
@@ -737,5 +743,113 @@ function semProp(){fechar();toast(D.clientes.length?'Cadastre primeiro uma propr
 
 /* ===================== INÍCIO ===================== */
 function boot(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}D=carregar();if(!D){telaLogin();return}if(D.demo)moverDemo();try{const l=sessionStorage.getItem('vc2_u');if(l){U=D.usuarios.find(u=>u.login===l&&u.ativo!==false)||null;if(U)MODO=U.perfil==='piloto'?'piloto':'app'}}catch(e){}if(!U){telaLogin();return}render()}
+
+/* ===================== NUVEM (Firebase): mesmo login e dados em todos os aparelhos ===================== */
+// Configuração pública do projeto Firebase (não é segredo; a proteção vem das regras do Firestore).
+const FB_CONFIG=window.VC_FB_CONFIG||null;
+const FB_VER='13.4.0';
+const NUVEM=!!FB_CONFIG&&!EMBUTIDO;
+let FB=null,DB=null,AUTH=null,EMP=null,ULT='',UNSUB=null,PEND=false,PRIMEIRA=true,MEMBRO=null;
+
+const _fechar=fechar;if(NUVEM)fechar=function(){_fechar();if(PEND&&!$('#modal.on')){PEND=false;setTimeout(()=>{if(!$('#modal.on'))render()},30)}};
+async function carregarFB(){if(FB)return FB;const b=`https://www.gstatic.com/firebasejs/${FB_VER}/`;const[app,auth,fs]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+ const a=app.initializeApp(FB_CONFIG);AUTH=auth.getAuth(a);try{AUTH.languageCode='pt-BR'}catch(e){}
+ if(window.VC_EMU){auth.connectAuthEmulator(AUTH,'http://127.0.0.1:9099',{disableWarnings:true})}
+ try{DB=fs.initializeFirestore(a,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){DB=fs.getFirestore(a)}
+ if(window.VC_EMU)fs.connectFirestoreEmulator(DB,'127.0.0.1',8080);FB={app,auth,fs};return FB}
+const ref=(...p)=>FB.fs.doc(DB,...p);
+function telaCarregando(t){document.body.innerHTML=`<div id="login"><div style="color:#fff;text-align:center;display:grid;gap:12px;justify-items:center"><div style="width:56px;height:56px;color:#fff">${DRONE_SVG.replace('<svg ','<svg style="width:100%;height:100%" ')}</div><div>${t||'Carregando…'}</div></div></div><div id="modal"></div><div id="toasts"></div>`}
+const erroFB=e=>{const c=(e&&e.code)||'';return{'auth/invalid-credential':'E-mail ou senha incorretos','auth/wrong-password':'E-mail ou senha incorretos','auth/user-not-found':'Não existe conta com esse e-mail','auth/invalid-email':'E-mail inválido','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use Entrar ou Esqueci a senha.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem internet. Verifique a conexão.','permission-denied':'Sem permissão. Peça ao dono para te convidar de novo.'}[c]||('Algo deu errado ('+(c||(e&&e.message)||'erro')+')')};
+
+/* ---------- telas ---------- */
+if(NUVEM)telaLogin=function(msg,ok){MODO='app';TP=-1;document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrar()">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Voo Certo</h1><div class="muted small">Gestão de aplicação com drone</div></div></div>
+ <label class="f">E-mail<input id="lg-u" type="email" autocomplete="username" autocapitalize="none" required></label>
+ <label class="f">Senha<input id="lg-s" type="password" autocomplete="current-password" required></label>
+ ${msg?`<div class="tag ${ok?'ok':'no'}" style="justify-self:start;white-space:normal">${msg}</div>`:''}
+ <button class="btn" style="justify-content:center">Entrar</button>
+ <div class="small" style="text-align:center"><a href="#" onclick="event.preventDefault();esqueci()">Esqueci a senha</a></div>
+ <div style="border-top:1px solid var(--linha);padding-top:12px;display:grid;gap:6px"><div class="small"><b>Primeira vez aqui?</b> <a href="#" onclick="event.preventDefault();telaCriarConta()">Criar conta</a></div><div class="small muted">Funciona no computador, no celular e no tablet com o mesmo e-mail e senha.</div><div class="small muted"><a href="#" onclick="event.preventDefault();abrirExemplo()">Ver um exemplo com dados fictícios</a></div></div>
+ <div class="muted" style="font-size:11px;text-align:center">versão 05/12 · nuvem</div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#lg-u')&&$('#lg-u').focus(),30)};
+if(NUVEM)entrar=async function(){const e=$('#lg-u').value.trim().toLowerCase(),s=$('#lg-s').value;const b=document.querySelector('#login .btn');b.disabled=true;b.textContent='Entrando…';
+ try{await carregarFB();await FB.auth.signInWithEmailAndPassword(AUTH,e,s)}catch(x){telaLogin(erroFB(x));setTimeout(()=>{$('#lg-u').value=e},10)}};
+if(NUVEM)esqueci=async function(){const e=($('#lg-u')?.value||'').trim().toLowerCase();if(!e){telaLogin('Escreva o seu e-mail no campo acima e clique de novo em <b>Esqueci a senha</b>.');return}
+ try{await carregarFB();await FB.auth.sendPasswordResetEmail(AUTH,e);telaLogin(`Enviamos um link para <b>${esc(e)}</b>. Abra o e-mail (olhe também o spam), crie a senha nova e volte aqui para entrar.`,true)}catch(x){telaLogin(erroFB(x))}};
+function telaCriarConta(msg){document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();criarConta()">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Criar conta</h1><div class="muted small">Use o mesmo e-mail e senha em todos os aparelhos.</div></div></div>
+ <label class="f">Seu nome<input id="cc-n" required></label><label class="f">E-mail<input id="cc-e" type="email" required autocapitalize="none" autocomplete="username"></label>
+ <label class="f">Senha (mínimo 6)<input id="cc-s" type="password" required minlength="6" autocomplete="new-password"></label><label class="f">Repita a senha<input id="cc-s2" type="password" required autocomplete="new-password"></label>
+ ${msg?`<div class="tag no" style="justify-self:start;white-space:normal">${msg}</div>`:''}
+ <button class="btn" style="justify-content:center">Criar conta</button><div class="small muted">Se o dono da empresa te convidou, use o e-mail do convite: você entra direto nos dados da empresa.</div>
+ <div class="small"><a href="#" onclick="event.preventDefault();telaLogin()">Já tenho conta</a></div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#cc-n')&&$('#cc-n').focus(),30)}
+async function criarConta(){const n=$('#cc-n').value.trim(),e=$('#cc-e').value.trim().toLowerCase(),s=$('#cc-s').value;if(s!==$('#cc-s2').value){telaCriarConta('As duas senhas não são iguais');return}
+ const b=document.querySelector('#login .btn');b.disabled=true;b.textContent='Criando…';try{sessionStorage.setItem('vc_nome',n)}catch(x){}
+ try{await carregarFB();await FB.auth.createUserWithEmailAndPassword(AUTH,e,s)}catch(x){telaCriarConta(erroFB(x))}}
+
+/* setup da empresa (sem usuário/senha: já vem da conta) */
+if(NUVEM)telaSetup=function(msg){const local=carregar();const temLocal=local&&!local.demo;document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();criarSistema()" style="max-width:560px">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Dados da sua empresa</h1><div class="muted small">Só falta isso. Depois os dados ficam salvos na nuvem.</div></div></div>
+ ${temLocal?`<div class="ok-box">Encontrei neste navegador os dados da <b>${esc(local.empresa.nome)}</b>. <button type="button" class="btn mini" onclick="levarLocal()">Usar esses dados</button></div>`:''}
+ <div class="form"><label class="f">Nome da empresa<input id="su-emp" required placeholder="Ex.: Silva Drone Agro"></label><label class="f">CNPJ ou CPF (opcional)<input id="su-doc"></label>
+ <label class="f">Telefone / WhatsApp<input id="su-tel" inputmode="tel" placeholder="(27) 99999-9999"></label><label class="f">Cidade da base<input id="su-cid" required placeholder="Ex.: Águia Branca"></label>
+ <label class="f">UF<input id="su-uf" required maxlength="2" placeholder="ES" style="text-transform:uppercase"></label><label class="f">Modelo do drone<input id="su-dr" placeholder="Ex.: DJI Agras T50"></label>
+ <label class="f">Quantas baterias<input id="su-bat" type="number" min="0" value="3"></label><label class="f">Quanto pagou no drone (R$)<input id="su-val" type="number" placeholder="opcional"></label></div>
+ ${msg?`<div class="tag no" style="justify-self:start;white-space:normal">${msg}</div>`:''}
+ <button class="btn" style="justify-content:center">Começar</button>
+ <div class="small muted">Tem uma cópia de segurança? <label style="color:#2b7de9;text-decoration:underline;cursor:pointer">Restaurar cópia<input type="file" accept=".json,application/json" style="display:none" onchange="levarArquivo(this)"></label> · <a href="#" onclick="event.preventDefault();sairNuvem()">Sair</a></div></form></div><div id="modal"></div><div id="toasts"></div>`};
+if(NUVEM)criarSistema=async function(){const v=id=>$('#'+id).value.trim();const b=document.querySelector('#login .btn');b.disabled=true;b.textContent='Preparando…';
+ const cid=v('su-cid'),uf=v('su-uf').toUpperCase();let lat=-19.5,lon=-40.6;try{const r=await Promise.race([geocodificar(cid),new Promise(ok=>setTimeout(()=>ok(null),5000))]);const g=Array.isArray(r)&&(r.find(x=>(UF[x.uf]||x.uf)===uf)||r[0]);if(g){lat=g.lat;lon=g.lon}}catch(e){}
+ const custos=gerarDemo().custos;const val=+$('#su-val').value||0;if(val)custos.droneValor=val;const nb=clamp(+$('#su-bat').value||0,0,20);const u=AUTH.currentUser;const nome=MEMBRO_NOME();
+ const d={versao:2,demo:false,geradoEm:hoje(),empresa:{nome:v('su-emp'),cidade:cid,uf,lat,lon,tel:v('su-tel'),doc:v('su-doc')},usuarios:[{login:u.email,nome,perfil:'dono',uid:u.uid}],clientes:[],props:[],apls:[],agenda:[],orcs:[],lanc:[],log:[],checkExec:[],custos,
+  drones:[{id:'dr1',nome:'Drone 1',modelo:v('su-dr')||'Drone agrícola',serie:'',compra:hoje(),valor:val||custos.droneValor,horas:0,sisant:'',tanque:40,baterias:[...Array(nb)].map((_,i)=>({id:'B'+(i+1),ciclos:0,saude:100}))}],manut:[],equipe:[{id:'p1',nome,funcao:'Piloto e dono',tel:v('su-tel'),certs:[]}]};
+ await fundarEmpresa(d)};
+function MEMBRO_NOME(){let n='';try{n=sessionStorage.getItem('vc_nome')||''}catch(e){}return n||(AUTH.currentUser.email.split('@')[0])}
+async function levarLocal(){const d=carregar();if(!d)return;await fundarEmpresa(d)}
+function levarArquivo(inp){const f=inp.files[0];if(!f)return;f.text().then(async t=>{try{const x=JSON.parse(t);if(x.versao!==2)throw 0;await fundarEmpresa(x)}catch(e){telaSetup('Esse arquivo não é uma cópia do Voo Certo.')}})}
+async function fundarEmpresa(d){const u=AUTH.currentUser;telaCarregando('Salvando na nuvem…');d.demo=false;
+ d.usuarios=(d.usuarios||[]).filter(x=>x.login&&x.login.includes('@')&&x.login!==u.email);d.usuarios.unshift({login:u.email,nome:MEMBRO_NOME(),perfil:'dono',uid:u.uid,tour:false});
+ try{await FB.fs.setDoc(ref('membros',u.uid),{empresa:u.uid,perfil:'dono',nome:d.usuarios[0].nome,email:u.email});const t=JSON.stringify(d);ULT=t;await FB.fs.setDoc(ref('empresas',u.uid),{dados:t,atualizado:FB.fs.serverTimestamp(),por:u.email});
+  MEMBRO={empresa:u.uid,perfil:'dono'};EMP=u.uid;D=d;ligarU();TP=0;assinar();render()}catch(x){telaSetup(erroFB(x))}}
+
+/* ---------- sessão ---------- */
+function ligarU(modo=true){const u=AUTH.currentUser;let x=D.usuarios.find(z=>z.login===u.email);if(!x){x={login:u.email,nome:MEMBRO_NOME(),perfil:MEMBRO.perfil,uid:u.uid};D.usuarios.push(x)}x.uid=u.uid;x.perfil=MEMBRO.perfil;delete x.pendente;U=x;if(modo)MODO=U.perfil==='piloto'?'piloto':'app'}
+function assinar(){UNSUB&&UNSUB();UNSUB=FB.fs.onSnapshot(ref('empresas',EMP),s=>{if(!s.exists()||s.metadata.hasPendingWrites)return;const t=s.data().dados;if(t===ULT)return;ULT=t;
+  try{D=JSON.parse(t)}catch(e){return}const tp=TP;ligarU(false);TP=tp;if(PRIMEIRA){PRIMEIRA=false;render();return}
+  const foco=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if($('#modal.on')||foco||MODO==='piloto'&&PSEL)PEND=true;else render()},
+ e=>{if(e.code==='permission-denied'){toast('Seu acesso a esta empresa foi removido.','no');sairNuvem()}})}
+if(NUVEM)salvar=function(){if(!D)return;if(D.demo||!NUVEM||!EMP||!AUTH||!AUTH.currentUser)return;clearTimeout(window._ns);window._ns=setTimeout(enviar,600)};
+async function enviar(){const t=JSON.stringify(D);if(t===ULT)return;ULT=t;try{await FB.fs.setDoc(ref('empresas',EMP),{dados:t,atualizado:FB.fs.serverTimestamp(),por:U?U.login:''},{merge:true})}catch(x){toast('Não consegui salvar na nuvem: '+erroFB(x),'no')}}
+window.addEventListener('pagehide',()=>{if(window._ns){clearTimeout(window._ns);enviar()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window._ns){clearTimeout(window._ns);enviar()}});
+async function aoEntrar(u){if(!u){UNSUB&&UNSUB();UNSUB=null;EMP=null;MEMBRO=null;if(!(D&&D.demo)){D=null;U=null;telaLogin()}return}
+ telaCarregando('Abrindo os seus dados…');const email=u.email.toLowerCase();
+ try{let m=await FB.fs.getDoc(ref('membros',u.uid));
+  if(!m.exists()){let c=null;try{c=await FB.fs.getDoc(ref('convites',email))}catch(e){}
+   if(c&&c.exists()){const cv=c.data();await FB.fs.setDoc(ref('membros',u.uid),{empresa:cv.empresa,perfil:cv.perfil,nome:cv.nome||MEMBRO_NOME(),email});try{await FB.fs.deleteDoc(ref('convites',email))}catch(e){}try{sessionStorage.setItem('vc_nome',cv.nome||MEMBRO_NOME())}catch(e){}m=await FB.fs.getDoc(ref('membros',u.uid))}
+   else{telaSetup();return}}
+  MEMBRO=m.data();EMP=MEMBRO.empresa;try{sessionStorage.setItem('vc_nome',MEMBRO.nome||'')}catch(e){}
+  const s=await FB.fs.getDoc(ref('empresas',EMP));if(!s.exists()){if(MEMBRO.perfil==='dono'){telaSetup();return}telaLogin('A empresa ainda não foi criada pelo dono.');return}
+  ULT=s.data().dados;D=JSON.parse(ULT);ligarU();PRIMEIRA=false;ABA='painel';if(!U.tour&&U.perfil!=='piloto')TP=0;registrar('Entrou no sistema');salvar();assinar();render()}
+ catch(x){telaLogin(erroFB(x))}}
+async function sairNuvem(){UNSUB&&UNSUB();UNSUB=null;try{if(window._ns){clearTimeout(window._ns);await enviar()}}catch(e){}D=null;U=null;EMP=null;try{await FB.auth.signOut(AUTH)}catch(e){}telaLogin()}
+if(NUVEM)sair=function(){if(D&&D.demo&&!(AUTH&&AUTH.currentUser)){D=null;U=null;telaLogin();return}try{registrar('Saiu')}catch(e){}sairNuvem()};
+if(NUVEM)abrirExemplo=function(){D=gerarDemo();U=D.usuarios[0];MODO='app';ABA='painel';render();toast('Exemplo com dados fictícios. Nada aqui é salvo.','at')};
+if(NUVEM)zerar=function(){if(D&&D.demo){D=null;U=null;telaLogin();return}confirmar('Apagar todos os dados','Isso apaga clientes, agenda, financeiro e histórico da empresa <b>em todos os aparelhos</b>. Ficam os custos, o drone e os usuários. Baixe uma cópia de segurança antes. Não dá para desfazer.',()=>{const n={...D,clientes:[],props:[],apls:[],agenda:[],orcs:[],lanc:[],log:[],checkExec:[],manut:[]};D=n;registrar('Apagou os dados');salvar();render();toast('Dados apagados')},'Apagar tudo')};
+if(NUVEM)restaurar=function(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);if(x.versao!==2)throw 0;const us=D.usuarios;D=x;D.demo=false;D.usuarios=us;salvar();toast('Cópia restaurada');render()}catch(e){toast('Arquivo inválido','no')}})};
+
+/* ---------- usuários (convites) ---------- */
+if(NUVEM)cardUsuarios=function(){return card('Quem pode entrar',`<p class="small muted" style="margin-top:-4px">Cada pessoa entra com o próprio e-mail e senha, em qualquer aparelho. Para dar acesso, clique em <b>Convidar pessoa</b> e depois peça para ela abrir o site e clicar em <b>Criar conta</b> com esse e-mail.</p><div class="tb"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${D.usuarios.filter(u=>u.login&&u.login.includes('@')).map(u=>`<tr><td><b>${esc(u.nome)}</b>${u===U?' <span class="muted small">(você)</span>':''}</td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]}</td><td>${u.pendente?'<span class="tag at">convidado, falta criar a conta</span>':'<span class="tag ok">ativo</span>'}</td><td>${u===U?`<button class="btn sec mini" onclick="trocarMinhaSenha()">Trocar minha senha</button>`:U.perfil==='dono'?`<button class="btn sec mini" onclick="editarUsuario('${esc(u.login)}')">${ic('lapis')}Editar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`)};
+if(NUVEM)editarUsuario=function(login){if(U.perfil!=='dono'){toast('Só o dono pode convidar pessoas','at');return}const u=login?D.usuarios.find(x=>x.login===login):{nome:'',login:'',perfil:'financeiro'};
+ modal(login?'Editar acesso':'Convidar pessoa',`<div class="form"><label class="f">Nome<input id="us-n" value="${esc(u.nome)}"></label><label class="f">E-mail<input id="us-l" type="email" value="${esc(u.login)}" ${login?'disabled':''} autocapitalize="none"></label><label class="f">Pode ver<select id="us-p">${Object.entries(PERFIS).filter(([k])=>k!=='dono'||login).map(([k,n])=>`<option value="${k}" ${k===u.perfil?'selected':''}>${n}</option>`).join('')}</select></label></div>${!login?'<p class="small muted">Depois de salvar, mande o link do site para a pessoa e peça para ela clicar em <b>Criar conta</b> com este e-mail.</p>':''}`,
+ `${login?`<button class="btn verm" onclick="removerAcesso('${esc(login)}')">Remover acesso</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarUsuario('${esc(login||'')}')">${login?'Salvar':'Convidar'}</button>`)};
+if(NUVEM)salvarUsuario=async function(login){const nome=$('#us-n').value.trim(),email=(login||$('#us-l').value.trim()).toLowerCase(),perfil=$('#us-p').value;if(!nome||!email.includes('@')){toast('Preencha nome e e-mail','no');return}
+ try{if(!login){if(D.usuarios.some(u=>u.login===email)){toast('Essa pessoa já está na lista','no');return}await FB.fs.setDoc(ref('convites',email),{empresa:EMP,perfil,nome,por:U.login});D.usuarios.push({login:email,nome,perfil,pendente:true});registrar('Convidou '+email)}
+  else{const u=D.usuarios.find(x=>x.login===login);if(u.pendente)await FB.fs.setDoc(ref('convites',email),{empresa:EMP,perfil,nome,por:U.login});else if(u.uid)await FB.fs.setDoc(ref('membros',u.uid),{perfil,nome},{merge:true});Object.assign(u,{nome,perfil});registrar('Alterou acesso de '+email)}
+  salvar();fechar();render();toast(login?'Acesso salvo':'Convite criado. Agora mande o link do site para '+esc(nome.split(' ')[0])+'.')}catch(x){toast(erroFB(x),'no')}};
+async function removerAcesso(login){const u=D.usuarios.find(x=>x.login===login);confirmar('Remover acesso',`${esc(u.nome)} não vai conseguir mais entrar. Os dados da empresa continuam.`,async()=>{try{if(u.pendente)await FB.fs.deleteDoc(ref('convites',login));else if(u.uid)await FB.fs.deleteDoc(ref('membros',u.uid));D.usuarios=D.usuarios.filter(x=>x!==u);registrar('Removeu acesso de '+login);salvar();render();toast('Acesso removido')}catch(x){toast(erroFB(x),'no')}},'Remover')}
+async function trocarMinhaSenha(){try{await FB.auth.sendPasswordResetEmail(AUTH,U.login);toast('Enviamos para '+esc(U.login)+' um link para criar a senha nova.')}catch(x){toast(erroFB(x),'no')}}
+
+if(NUVEM)boot=async function(){try{tema(localStorage.getItem('vc2_tema')||'claro')}catch(e){}telaCarregando();try{await carregarFB()}catch(e){telaLogin('Não consegui conectar. Verifique a internet e recarregue a página.');return}
+ FB.auth.onAuthStateChanged(AUTH,u=>{aoEntrar(u)})};
 boot();
 </script></body></html>

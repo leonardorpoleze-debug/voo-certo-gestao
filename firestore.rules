@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function temMembro() { return request.auth != null && exists(/databases/$(database)/documents/membros/$(request.auth.uid)); }
+    function eu() { return get(/databases/$(database)/documents/membros/$(request.auth.uid)).data; }
+    function membro(e) { return temMembro() && eu().empresa == e; }
+    function dono(e) { return membro(e) && eu().perfil == 'dono'; }
+    function conviteExiste() { return exists(/databases/$(database)/documents/convites/$(request.auth.token.email)); }
+    function convite() { return get(/databases/$(database)/documents/convites/$(request.auth.token.email)).data; }
+
+    match /empresas/{e} {
+      allow read, update: if membro(e);
+      allow create: if membro(e) && e == request.auth.uid;
+    }
+    match /membros/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || dono(resource.data.empresa));
+      allow create: if request.auth != null && request.auth.uid == uid && (
+        (request.resource.data.empresa == uid && request.resource.data.perfil == 'dono')
+        || (conviteExiste() && convite().empresa == request.resource.data.empresa && convite().perfil == request.resource.data.perfil));
+      allow update: if request.auth != null && request.auth.uid != uid && dono(resource.data.empresa)
+        && request.resource.data.empresa == resource.data.empresa;
+      allow delete: if request.auth != null && request.auth.uid != uid && dono(resource.data.empresa);
+    }
+    match /convites/{email} {
+      allow read: if request.auth != null && (request.auth.token.email == email || dono(resource.data.empresa));
+      allow create: if dono(request.resource.data.empresa);
+      allow update: if dono(resource.data.empresa) && dono(request.resource.data.empresa);
+      allow delete: if request.auth != null && (request.auth.token.email == email || dono(resource.data.empresa));
+    }
+  }
+}
