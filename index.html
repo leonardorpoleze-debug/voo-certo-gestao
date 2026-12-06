@@ -580,7 +580,7 @@ function salvarPessoa(id){const o={nome:$('#pe-n').value.trim(),funcao:$('#pe-f'
  if(id)Object.assign(D.equipe.find(x=>x.id===id),o);else D.equipe.push({id:uid('p'),...o});registrar('Salvou pessoa '+o.nome);salvar();fechar();render()}
 
 /* ===================== ACESSOS ===================== */
-const PERFIS={dono:'Dono (vê tudo)',financeiro:'Financeiro e agenda',piloto:'Só app do piloto'};
+const PERFIS={dono:'Administrador (vê tudo)',financeiro:'Financeiro e agenda',piloto:'Só app do piloto'};
 function cardUsuarios(){return card('Usuários',`<div class="ok-box" style="margin-bottom:12px">Se esquecer a senha, use <b>Esqueci a senha</b> na tela de login com o seu código de recuperação. <button class="btn sec mini" onclick="codigoNovoAcessos()">Gerar meu código de recuperação</button></div>`+`<div class="tb"><table><thead><tr><th>Nome</th><th>Login</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${D.usuarios.map((u,i)=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]}</td><td>${u.ativo===false?'<span class="tag no">bloqueado</span>':'<span class="tag ok">ativo</span>'}</td><td><button class="btn sec mini" onclick="editarUsuario(${i})">${ic('lapis')}Editar</button></td></tr>`).join('')}</tbody></table></div>`)}
 VIEWS.acessos=()=>`<div class="topo"><div><h1>Acessos</h1><p>Quem entra no sistema, com qual login, senha e o que pode ver.</p></div><button class="btn" onclick="editarUsuario()">${ic('mais')}${NUVEM?'Convidar pessoa':'Novo usuário'}</button></div>
  ${cardUsuarios()}
@@ -1140,6 +1140,70 @@ function atuDD(){const n=+$('#dd-n').value,u=+$('#dd-u').value,i=+$('#dd-i').val
 function ddUsar(){const d=window._dd;if(!d)return;setCusto('droneValor',d.n);setCusto('droneResidual',d.r);setCusto('droneAnos',d.a);salvar();fechar();render();toast('Depreciação do drone atualizada')}
 
 (()=>{const st=document.createElement('style');st.textContent=`@media(max-width:860px){.ag-g>div:last-child{order:-1}}`;document.head.appendChild(st)})();
+/* ===================== ACESSO TÉCNICO (suporte do dono do sistema) · 06/12 =====================
+ Conta de manutenção, invisível para o administrador. Só vale na nuvem.
+ Ativação única com um código (o hash abaixo é público; o código não está no repositório).
+ Depois de ativado, o UID fica guardado em config/tecnicos no Firestore. */
+const BOOT_HASH='c5dc10a40897ac1892fa7a4864965f5a41b160b8ffa7c781a3005e7da35bf533';
+let TECNICO=false,TECUSER=null;
+PERM.tecnico=null; /* vê tudo */
+
+if(NUVEM){
+async function shaHex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function cfgTec(){try{const c=await FB.fs.getDoc(ref('config','tecnicos'));return c.exists()?(c.data().uids||[]):(c.exists&&!c.exists()?[]:null)}catch(e){return null}}
+
+/* técnico não suja o histórico nem o "por" da empresa */
+const _registrar=registrar;registrar=function(a){if(TECNICO)return;return _registrar(a)};
+const _ligarU=ligarU;ligarU=function(modo=true){if(TECNICO){if(modo)MODO='app';return}return _ligarU(modo)};
+const _enviar=enviar;enviar=async function(){if(!TECNICO)return _enviar();const t=JSON.stringify(D);if(t===ULT)return;ULT=t;try{await FB.fs.setDoc(ref('empresas',EMP),{dados:t,atualizado:FB.fs.serverTimestamp()},{merge:true})}catch(x){toast('Não consegui salvar na nuvem: '+erroFB(x),'no')}};
+
+/* tela de entrada do técnico (só em #tecnico) */
+telaTecnico=function(msg,ok){MODO='app';TP=-1;TECNICO=false;const ativar=location.hash==='#tecnico-ativar';
+ document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrarTecnico()">
+ <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Acesso técnico</h1><div class="muted small">Suporte e manutenção do Voo Certo</div></div></div>
+ <label class="f">E-mail<input id="tc-e" type="email" autocomplete="username" autocapitalize="none" required></label>
+ <label class="f">Senha<input id="tc-s" type="password" autocomplete="current-password" required></label>
+ ${ativar?'<label class="f">Código de ativação<input id="tc-k" autocapitalize="characters" required></label>':''}
+ ${msg?`<div class="tag ${ok?'ok':'no'}" style="justify-self:start;white-space:normal">${msg}</div>`:''}
+ <button class="btn" style="justify-content:center">Entrar</button>
+ <div class="small" style="text-align:center">${ativar?'<a href="#tecnico" onclick="setTimeout(telaTecnico,0)">Já estou ativado</a>':'<a href="#tecnico-ativar" onclick="setTimeout(telaTecnico,0)">Primeira ativação</a>'} · <a href="#" onclick="event.preventDefault();location.hash=\'\';telaLogin()">Voltar ao login normal</a></div>
+ <div class="muted" style="font-size:11px;text-align:center">versão 06/12 · técnico</div></form></div><div id="modal"></div><div id="toasts"></div>`;setTimeout(()=>$('#tc-e')&&$('#tc-e').focus(),30)};
+entrarTecnico=async function(){const e=$('#tc-e').value.trim().toLowerCase(),s=$('#tc-s').value;const k=$('#tc-k')?$('#tc-k').value.trim():'';window.__tecToken=k||null;const b=document.querySelector('#login .btn');b.disabled=true;b.textContent='Entrando…';
+ try{await carregarFB();try{await FB.auth.signInWithEmailAndPassword(AUTH,e,s)}catch(x){if(k&&(x.code==='auth/user-not-found'||x.code==='auth/invalid-credential'))await FB.auth.createUserWithEmailAndPassword(AUTH,e,s);else throw x}}
+ catch(x){window.__tecToken=null;telaTecnico(erroFB(x))}};
+
+/* roteia a entrada: técnico ativado → console; ativando → bootstrap; senão fluxo normal */
+const _aoEntrar=aoEntrar;
+aoEntrar=async function(u){
+ if(!u){TECNICO=false;if(location.hash.indexOf('#tecnico')===0){telaTecnico();return}return _aoEntrar(u)}
+ let uids;try{const c=await FB.fs.getDoc(ref('config','tecnicos'));uids=c.exists()?(c.data().uids||[]):[];window.__temCfg=c.exists()}catch(e){uids=null}
+ if(uids&&uids.includes(u.uid))return consoleTecnico(u);
+ if(window.__tecToken){const tok=window.__tecToken;window.__tecToken=null;
+  if(uids===null){telaTecnico('Não consegui falar com o servidor. Tente de novo.');return}
+  if((await shaHex(tok))!==BOOT_HASH){telaTecnico('Código de ativação incorreto.');return}
+  try{if(window.__temCfg){await FB.fs.updateDoc(ref('config','tecnicos'),{uids:[...uids,u.uid]})}else{await FB.fs.setDoc(ref('config','tecnicos'),{uids:[u.uid]})}
+   toast('Acesso técnico ativado neste e-mail.');return consoleTecnico(u)}
+  catch(x){telaTecnico(window.__temCfg?'Já existe um técnico. Peça ao técnico atual para adicionar o seu e-mail.':('Não consegui ativar: '+erroFB(x)));return}}
+ return _aoEntrar(u)};
+
+/* console do técnico: escolher a empresa e abrir */
+consoleTecnico=async function(u){TECUSER=u;TECNICO=false;UNSUB&&UNSUB();UNSUB=null;telaCarregando('Carregando as empresas…');
+ let L=[];try{const q=await FB.fs.getDocs(FB.fs.collection(DB,'empresas'));q.forEach(d=>{let n='(sem nome)',ex={};try{ex=JSON.parse(d.data().dados)}catch(e){}n=(ex.empresa&&ex.empresa.nome)||n;L.push({id:d.id,nome:n,tel:(ex.empresa&&ex.empresa.tel)||'',cli:(ex.clientes||[]).length,at:d.data().atualizado})})}catch(e){document.body.innerHTML=`<div id="login"><div style="text-align:center"><h1 style="color:var(--txt)">Acesso técnico</h1><div class="tag no" style="white-space:normal">${erroFB(e)}</div><p><a href="#" onclick="event.preventDefault();sairNuvem()">Sair</a></p></div></div>`;return}
+ if(L.length===1)return abrirEmpresaTec(L[0].id);
+ document.body.innerHTML=`<div class="piloto" style="max-width:760px"><div class="flex between" style="margin-bottom:14px"><div><b style="font-size:20px">Acesso técnico</b><div class="muted small">${esc(u.email)} · ${L.length} empresa(s)</div></div><button class="btn sec mini" style="width:auto;margin:0" onclick="sairNuvem()">Sair</button></div>
+ ${L.length?L.map(x=>`<div class="card" style="cursor:pointer;margin-bottom:10px" onclick="abrirEmpresaTec('${x.id}')"><div class="flex between"><b style="font-size:17px">${esc(x.nome)}</b><span class="btn sec mini" style="width:auto;margin:0;pointer-events:none">Abrir</span></div><div class="muted small">${esc(x.tel||'')} · ${x.cli} cliente(s)</div></div>`).join(''):'<div class="card vazio">Nenhuma empresa criada ainda. Quando o administrador criar a conta dele, ela aparece aqui.</div>'}</div><div id="modal"></div><div id="toasts"></div>`};
+abrirEmpresaTec=async function(id){telaCarregando('Abrindo os dados…');try{const s=await FB.fs.getDoc(ref('empresas',id));if(!s.exists()){toast('Empresa não encontrada','no');return consoleTecnico(TECUSER)}
+  ULT=s.data().dados;D=JSON.parse(ULT)}catch(x){telaTecnico(erroFB(x));return}
+ EMP=id;MEMBRO={empresa:id,perfil:'tecnico'};U={login:TECUSER.email,nome:'Suporte técnico',perfil:'tecnico',uid:TECUSER.uid,tecnico:true};
+ TECNICO=true;MODO='app';ABA='painel';TP=-1;PRIMEIRA=false;assinar();render()};
+
+const _render9=render;render=function(){_render9();if(TECNICO)bannerTec()};
+function bannerTec(){const old=$('#tecbar');if(old)old.remove();const d=document.createElement('div');d.id='tecbar';
+ d.innerHTML=`<span>🛠 Modo técnico · <b>${esc((D.empresa&&D.empresa.nome)||'')}</b></span><span><button class="btn sec mini" style="margin:0" onclick="TECNICO=false;consoleTecnico(TECUSER)">Trocar empresa</button><button class="btn sec mini" style="margin:0" onclick="sairNuvem()">Sair</button></span>`;
+ document.body.appendChild(d)}
+(()=>{const st=document.createElement('style');st.textContent='#tecbar{position:fixed;left:0;right:0;bottom:0;z-index:800;background:#4a2d00;color:#ffd79a;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px;font-size:13px;box-shadow:0 -4px 14px rgba(0,0,0,.3)}#tecbar .btn{min-height:30px}@media(max-width:860px){#tecbar{bottom:0;flex-wrap:wrap}}';document.head.appendChild(st)})();
+window.addEventListener('hashchange',()=>{if(location.hash.indexOf('#tecnico')===0&&!(AUTH&&AUTH.currentUser))telaTecnico()});
+}else{window.telaTecnico=function(){};}
 
 boot();
 </script></body></html>
