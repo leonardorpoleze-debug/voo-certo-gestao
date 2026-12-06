@@ -1157,7 +1157,11 @@ const _registrar=registrar;registrar=function(a){if(TECNICO)return;return _regis
 const _ligarU=ligarU;ligarU=function(modo=true){if(TECNICO){if(modo)MODO='app';return}return _ligarU(modo)};
 const _enviar=enviar;enviar=async function(){if(!TECNICO)return _enviar();const t=JSON.stringify(D);if(t===ULT)return;ULT=t;try{await FB.fs.setDoc(ref('empresas',EMP),{dados:t,atualizado:FB.fs.serverTimestamp()},{merge:true})}catch(x){toast('Não consegui salvar na nuvem: '+erroFB(x),'no')}};
 
-/* tela de entrada do técnico (só em #tecnico) */
+/* o administrador vê que existe o acesso técnico, mas não pode editar nem bloquear (as regras do Firestore impedem) */
+const _cardUsuarios9=cardUsuarios;
+cardUsuarios=function(){let h=_cardUsuarios9();if(!window.__temTecnico&&!TECNICO)return h;
+ const row=`<tr style="opacity:.92"><td><b>Suporte técnico</b></td><td class="muted">acesso do desenvolvedor</td><td>Tudo (manutenção)</td><td><span class="tag ok">ativo</span></td><td><span class="muted small" title="Conta de manutenção do desenvolvedor do sistema. Não pode ser editada nem removida pelo administrador.">🔒 fixo</span></td></tr>`;
+ return h.replace('</tbody>',row+'</tbody>')};
 telaTecnico=function(msg,ok){MODO='app';TP=-1;TECNICO=false;const ativar=location.hash==='#tecnico-ativar';
  document.body.innerHTML=`<div id="login"><form onsubmit="event.preventDefault();entrarTecnico()">
  <div class="marca">${DRONE_SVG}<div><h1 style="color:var(--txt)">Acesso técnico</h1><div class="muted small">Suporte e manutenção do Voo Certo</div></div></div>
@@ -1177,6 +1181,7 @@ const _aoEntrar=aoEntrar;
 aoEntrar=async function(u){
  if(!u){TECNICO=false;if(location.hash.indexOf('#tecnico')===0){telaTecnico();return}return _aoEntrar(u)}
  let uids;try{const c=await FB.fs.getDoc(ref('config','tecnicos'));uids=c.exists()?(c.data().uids||[]):[];window.__temCfg=c.exists()}catch(e){uids=null}
+ window.__temTecnico=!!(uids&&uids.length);
  if(uids&&uids.includes(u.uid))return consoleTecnico(u);
  if(window.__tecToken){const tok=window.__tecToken;window.__tecToken=null;
   if(uids===null){telaTecnico('Não consegui falar com o servidor. Tente de novo.');return}
