@@ -1299,5 +1299,87 @@ function svgTalhao(poly,w,h){w=w||600;h=h||400;const P=poly.map(p=>merc(p[0],p[1
  const pts=P.map(p=>`${((p[0]-xmin)/dx*w).toFixed(1)},${((ymax-p[1])/dy*h).toFixed(1)}`).join(' ');
  return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><image href="${url}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/><polygon points="${pts}" fill="rgba(255,255,255,.35)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`}
 
+/* boot() agora é chamado no fim do a11.js */
+/* ===================== 07/12: VÁRIOS polígonos por aplicação + operador pode demarcar ===================== */
+
+/* polígonos de uma aplicação (migra o formato antigo de 1 polígono) */
+function talhoesDe(a){if(!a)return[];if(a.talhoes&&a.talhoes.length)return a.talhoes.filter(t=>t&&t.length>=3);if(a.talhao&&a.talhao.length>=3)return[a.talhao];return[]}
+function areaTotPolys(polys){return(polys||[]).reduce((s,p)=>s+(p&&p.length>=3?areaHa(p):0),0)}
+function centroPolys(polys){const all=[].concat(...(polys||[]));if(!all.length)return null;const la=all.reduce((s,p)=>s+p[0],0)/all.length,lo=all.reduce((s,p)=>s+p[1],0)/all.length;return{lat:la,lon:lo}}
+function voltarApl(id){if(MODO==='piloto'){fechar();render()}else verAplicacao(id)}
+
+/* ---------- editor com vários polígonos ---------- */
+let TAL_POLYS=[],TAL_CUR=[];TMAP=null;let TAL_LAYS=[],TAL_MK=[];
+function pIcon(cur){return window.L?L.divIcon({className:'',html:`<div style="width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid ${cur?'#2e9461':'#1f7d50'};box-shadow:0 0 0 1px #0006"></div>`,iconSize:[14,14],iconAnchor:[7,7]}):null}
+async function iniTalhaoMap(elId,centro){const el=$('#'+elId);if(!el)return;TMAP=await criarMapa(el,centro,centro.z||15);if(!TMAP)return;redrawTalhao();TMAP.on('click',e=>{TAL_CUR.push([e.latlng.lat,e.latlng.lng]);redrawTalhao()})}
+function redrawTalhao(){if(!TMAP||!window.L)return;TAL_LAYS.forEach(l=>l.remove());TAL_LAYS=[];TAL_MK.forEach(m=>m.remove());TAL_MK=[];
+ const all=TAL_POLYS.concat([TAL_CUR]);
+ all.forEach((pts,pi)=>{const cur=pi===TAL_POLYS.length;
+  if(pts.length>=3){const pg=L.polygon(pts,{color:cur?'#2e9461':'#1f7d50',weight:2,fillOpacity:cur?.2:.32,dashArray:cur?'6 5':null}).addTo(TMAP);TAL_LAYS.push(pg)}
+  else if(pts.length===2){TAL_LAYS.push(L.polyline(pts,{color:'#2e9461',weight:2,dashArray:'6 5'}).addTo(TMAP))}
+  pts.forEach((p,vi)=>{const mk=L.marker(p,{icon:pIcon(cur),draggable:true}).addTo(TMAP)
+   .on('dragend',ev=>{const ll=ev.target.getLatLng();(cur?TAL_CUR:TAL_POLYS[pi])[vi]=[ll.lat,ll.lng];redrawTalhao()})
+   .on('click',ev=>{ev.originalEvent&&ev.originalEvent.stopPropagation&&ev.originalEvent.stopPropagation()});TAL_MK.push(mk)})});
+ atuAreaTal()}
+function atuAreaTal(){const el=$('#t-area');if(!el)return;const polys=TAL_POLYS.concat(TAL_CUR.length>=3?[TAL_CUR]:[]);const n=polys.length;const tot=areaTotPolys(polys);
+ el.innerHTML=n?`Total: <b>${N(tot,2)} ha</b> em ${n} ${n>1?'áreas':'área'}${TAL_CUR.length&&TAL_CUR.length<3?` · desenhando (${TAL_CUR.length} ponto${TAL_CUR.length>1?'s':''})`:''}`:`Toque no mapa nos cantos da área (${TAL_CUR.length} até agora)`}
+function desfazerTalhao(){if(TAL_CUR.length)TAL_CUR.pop();else if(TAL_POLYS.length){TAL_CUR=TAL_POLYS.pop();TAL_CUR.pop()}redrawTalhao()}
+function novoPoligono(){if(TAL_CUR.length>=3){TAL_POLYS.push(TAL_CUR);TAL_CUR=[];redrawTalhao();toast('Área adicionada. Pode marcar a próxima.')}else toast('Marque pelo menos 3 pontos antes de começar outra.','at')}
+function limparTalhaoTudo(){TAL_POLYS=[];TAL_CUR=[];redrawTalhao()}
+function usarGPSTalhao(){if(!navigator.geolocation){toast('Sem GPS neste aparelho','at');return}navigator.geolocation.getCurrentPosition(g=>{TAL_CUR.push([g.coords.latitude,g.coords.longitude]);redrawTalhao();if(TMAP)TMAP.panTo([g.coords.latitude,g.coords.longitude])},()=>toast('Não consegui pegar o GPS','at'),{enableHighAccuracy:true,timeout:15000})}
+mapaTalhao=function(id){const a=D.apls.find(x=>x.id===id);if(!a)return;const p=prop(a.prop);
+ TAL_POLYS=talhoesDe(a).map(poly=>poly.map(x=>[x[0],x[1]]));TAL_CUR=[];
+ const c0=centroPolys(TAL_POLYS);const centro=c0?{lat:c0.lat,lon:c0.lon,z:16}:(p.lat?{lat:p.lat,lon:p.lon,z:15}:{lat:D.empresa.lat,lon:D.empresa.lon,z:12});
+ modal('Marcar a área · '+esc(p.nome),`<p class="small" style="margin-top:0">Toque no mapa em cada canto da área onde você aplicou — ponto a ponto, no tamanho e no formato que quiser. Com 3 pontos ou mais o sistema fecha a área e calcula os hectares. Para marcar <b>outra área</b> na mesma aplicação, toque em “Nova área”. Arraste um ponto para ajustar.</p>
+ <div class="flex" style="margin-bottom:8px;gap:6px;flex-wrap:wrap"><button type="button" class="btn sec mini" onclick="desfazerTalhao()">Desfazer ponto</button><button type="button" class="btn sec mini" onclick="novoPoligono()">${ic('mais')}Nova área</button><button type="button" class="btn sec mini" onclick="limparTalhaoTudo()">Limpar tudo</button><button type="button" class="btn sec mini" onclick="usarGPSTalhao()">${ic('alvo')}Onde estou</button><span id="t-area" class="small muted" style="align-self:center"></span></div>
+ <div id="mapaTal" class="mapa" style="height:380px"><div class="msg">Carregando mapa…</div></div>`,
+ `<button class="btn sec" onclick="voltarApl('${id}')">Cancelar</button><button class="btn" onclick="salvarTalhao('${id}')">Usar estas áreas</button>`);
+ setTimeout(()=>iniTalhaoMap('mapaTal',centro),60)};
+salvarTalhao=function(id){const a=D.apls.find(x=>x.id===id);if(!a)return;let polys=TAL_POLYS.slice();if(TAL_CUR.length>=3)polys.push(TAL_CUR);polys=polys.filter(p=>p&&p.length>=3);
+ if(polys.length){a.talhoes=polys;a.areaTalhao=+areaTotPolys(polys).toFixed(2);delete a.talhao}else{delete a.talhoes;delete a.talhao;delete a.areaTalhao}
+ TAL_POLYS=[];TAL_CUR=[];registrar('Marcou a área aplicada em '+prop(a.prop).nome);salvar();toast(polys.length?'Área salva ('+N(areaTotPolys(polys),2)+' ha)':'Área apagada');voltarApl(id)};
+
+/* ---------- mostrar vários polígonos no mapa (detalhe e ficha da propriedade) ---------- */
+async function desenharTalhoes(elId,polys,centro){const el=$('#'+elId);if(!el)return;const c=centro||centroPolys(polys)||{lat:polys[0][0][0],lon:polys[0][0][1]};const m=await criarMapa(el,{lat:c.lat,lon:c.lon},15);if(!m||!window.L)return;const bs=[];polys.forEach(pts=>{const pg=L.polygon(pts,{color:'#2e9461',weight:2,fillOpacity:.3}).addTo(m);bs.push(pg.getBounds())});if(bs.length){try{let b=bs[0];bs.slice(1).forEach(x=>b=b.extend(x));m.fitBounds(b,{padding:[20,20]})}catch(e){}}}
+desenharTalhoesProp=function(m,propId){if(!m||!window.L)return;const bs=[];D.apls.filter(a=>a.prop===propId).forEach(a=>{talhoesDe(a).forEach(pts=>{const pg=L.polygon(pts,{color:'#f2b233',weight:2,fillOpacity:.25}).addTo(m).bindPopup(`<b>${fD(a.data)}</b><br>${a.itens.map(i=>esc(i.tipo)+' '+esc(i.cultura)).join('<br>')}<br>${N(a.areaTalhao||areaTotPolys(talhoesDe(a)),2)} ha · ${R$(a.valor)}`);bs.push(pg.getBounds())})});if(bs.length){try{let b=bs[0];bs.slice(1).forEach(x=>b=b.extend(x));m.fitBounds(b,{padding:[25,25]})}catch(e){}}};
+
+/* ---------- detalhe da aplicação: refaz o card de talhão com vários polígonos ---------- */
+if(typeof verAplicacao==='function'){const _verApl11=verAplicacao;
+verAplicacao=function(id){_verApl11(id);const a=D.apls.find(x=>x.id===id);if(!a)return;const box=$('#modal .box');if(!box)return;
+ [...box.querySelectorAll('.card')].forEach(c=>{if(/Área aplicada \(talhão\)/.test(c.textContent))c.remove()});
+ const polys=talhoesDe(a);const temT=polys.length>0;const cal=soma(a.itens,i=>i.ha*i.calda);const ac=box.querySelector('.acoes');const d=document.createElement('div');
+ const cen=temT?centroPolys(polys):null;
+ d.innerHTML=`<div class="card" style="margin-top:12px"><div class="flex between"><b>Área aplicada (talhão)</b><button class="btn ${temT?'sec ':''}mini" onclick="mapaTalhao('${id}')">${ic('mapa')}${temT?'Editar no mapa':'Marcar no mapa'}</button></div>
+ ${temT?`<div id="apl-tal2" class="mapa" style="height:260px;margin-top:8px"><div class="msg">Carregando mapa…</div></div><div class="small muted" style="margin-top:4px">${polys.length>1?polys.length+' áreas · ':''}Total: <b>${N(a.areaTalhao||areaTotPolys(polys),2)} ha</b>${cen?` · centro ${cen.lat.toFixed(5)}, ${cen.lon.toFixed(5)}`:''}</div>`:'<div class="small muted" style="margin-top:6px">Ainda não marcado. Toque em “Marcar no mapa” para desenhar onde foi aplicado — pode marcar vários polígonos. Fica guardado no histórico e sai no relatório do cliente.</div>'}
+ <div class="res" style="margin-top:10px"><div><span>Veneno/calda aplicada</span><b>${N(cal)} L</b></div><div><span>Horas gastas</span><b>${N(a.horas,1)} h</b></div><div><span>O proprietário gastou</span><b>${R$(a.valor)}</b></div><div><span>Seu custo real</span><b>${R$(custoReal(a))}</b></div></div></div>`;
+ if(ac)box.insertBefore(d,ac);else box.appendChild(d);
+ if(temT)setTimeout(()=>desenharTalhoes('apl-tal2',polys,cen),60)}}
+
+/* ---------- imagem de satélite com vários polígonos (relatório do cliente) ---------- */
+function svgTalhoes(polys,w,h){w=w||600;h=h||400;const all=[].concat(...polys).map(p=>merc(p[0],p[1]));
+ let xmin=Math.min(...all.map(p=>p[0])),xmax=Math.max(...all.map(p=>p[0])),ymin=Math.min(...all.map(p=>p[1])),ymax=Math.max(...all.map(p=>p[1]));
+ let dx=(xmax-xmin)||120,dy=(ymax-ymin)||120;xmin-=dx*.25;xmax+=dx*.25;ymin-=dy*.25;ymax+=dy*.25;dx=xmax-xmin;dy=ymax-ymin;const ar=w/h;
+ if(dx/dy>ar){const nd=dx/ar,cy=(ymin+ymax)/2;ymin=cy-nd/2;ymax=cy+nd/2}else{const nd=dy*ar,cx=(xmin+xmax)/2;xmin=cx-nd/2;xmax=cx+nd/2}dx=xmax-xmin;dy=ymax-ymin;
+ const url=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${xmin.toFixed(1)},${ymin.toFixed(1)},${xmax.toFixed(1)},${ymax.toFixed(1)}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=png&transparent=false&f=image`;
+ const polysSvg=polys.map(poly=>{const pts=poly.map(p=>merc(p[0],p[1])).map(p=>`${((p[0]-xmin)/dx*w).toFixed(1)},${((ymax-p[1])/dy*h).toFixed(1)}`).join(' ');return`<polygon points="${pts}" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`}).join('');
+ return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><image href="${url}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>${polysSvg}</svg>`}
+if(typeof relatorioAplicacao==='function'){const _relApl11=relatorioAplicacao;
+relatorioAplicacao=function(id){const a=D.apls.find(x=>x.id===id);const polys=talhoesDe(a);if(!polys.length)return _relApl11(id);
+ const p=prop(a.prop),c=cli(p.cliente);const cen=centroPolys(polys);
+ imprimir('Relatório de aplicação',`<p><b>Cliente:</b> ${esc(c.nome)}<br><b>Propriedade:</b> ${esc(p.nome)} — ${esc(p.cidade)}/${esc(p.uf)} (${p.lat}, ${p.lon})<br><b>Data:</b> ${fD(a.data)} ${a.hora||''}</p><table><tr><th>Cultura</th><th>Aplicação</th><th>Produto</th><th>Dose</th><th>Calda</th><th>Hectares</th></tr>${a.itens.map(i=>`<tr><td>${esc(i.cultura)}</td><td>${esc(i.tipo)}</td><td>${esc(i.produto)}</td><td>${N(i.dose,2)} ${i.un}</td><td>${i.calda} L/ha</td><td class="n">${N(i.ha,1)}</td></tr>`).join('')}</table><p>Total aplicado: <b>${N(haItens(a.itens),1)} ha</b> · Calda total: <b>${N(soma(a.itens,i=>i.ha*i.calda))} L</b> · Horas de voo: <b>${N(a.horas,1)} h</b>. Aplicação feita com drone ${esc(D.drones[0]?.modelo||'')}.</p><h2>Área aplicada (talhão)</h2><div style="margin:8px 0">${svgTalhoes(polys,560,360)}</div><p><b>Área mapeada:</b> ${N(a.areaTalhao||areaTotPolys(polys),2)} ha${polys.length>1?' em '+polys.length+' áreas':''} · centro ${cen.lat.toFixed(5)}, ${cen.lon.toFixed(5)} · <a href="https://www.google.com/maps/search/?api=1&query=${cen.lat},${cen.lon}">ver no Google Maps</a></p><p><b>Investimento do produtor nesta aplicação:</b> ${R$(a.valor)}.</p><div class="ass"><div>${esc(D.empresa.nome)}</div><div>${esc(c.nome)}</div></div>`)}}
+
+/* ---------- operador/piloto também demarca ---------- */
+/* ao concluir, oferece marcar a área na hora */
+if(typeof salvarConclusao==='function'){const _sc11=salvarConclusao;
+salvarConclusao=function(id){const n=D.apls.length;_sc11(id);const a=D.apls[D.apls.length-1];if(!a||D.apls.length===n)return;
+ setTimeout(()=>modal('Marcar a área aplicada?',`<p>Aplicação registrada em <b>${esc(prop(a.prop).nome)}</b>. Quer desenhar no mapa a área (o talhão) onde você aplicou? Dá para marcar mais de uma área.</p><p class="small muted">Se preferir, pode fazer depois: aparece em “Áreas para marcar no mapa” na tela inicial do piloto, ou abra a aplicação no histórico da propriedade.</p>`,`<button class="btn sec" onclick="fechar()">Depois</button><button class="btn" onclick="mapaTalhao('${a.id}')">${ic('mapa')}Marcar área agora</button>`),150)}}
+/* lista no app do piloto para marcar depois */
+if(typeof renderPiloto==='function'){const _rp11=renderPiloto;
+renderPiloto=function(){_rp11();if(typeof PSEL!=='undefined'&&PSEL)return;const cont=document.querySelector('.piloto');if(!cont)return;
+ const H=hoje();const marcar=D.apls.filter(a=>talhoesDe(a).length===0&&a.data>=addDias(H,-21)).sort((a,b)=>a.data<b.data?1:-1).slice(0,8);
+ if(!marcar.length)return;const d=document.createElement('div');
+ d.innerHTML=`<h2 style="margin:18px 0 10px">Áreas para marcar no mapa</h2><div class="muted small" style="margin:-6px 0 10px">Aplicações recentes ainda sem a área desenhada. Toque para marcar onde você aplicou.</div>${marcar.map(a=>{const p=prop(a.prop);return`<div class="card" style="cursor:pointer;margin-bottom:10px" onclick="mapaTalhao('${a.id}')"><div class="flex between"><b style="font-size:16px">${esc(p.nome)}</b><span class="tag at">marcar área</span></div><div class="muted small" style="margin-top:4px">${fD(a.data)} · ${a.itens.map(i=>esc(i.cultura)).join(', ')} · ${N(haItens(a.itens),1)} ha</div></div>`}).join('')}`;
+ cont.appendChild(d)}}
+
 boot();
 </script></body></html>

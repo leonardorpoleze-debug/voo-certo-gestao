@@ -7,13 +7,20 @@ service cloud.firestore {
     function dono(e) { return membro(e) && eu().perfil == 'dono'; }
     function conviteExiste() { return exists(/databases/$(database)/documents/convites/$(request.auth.token.email)); }
     function convite() { return get(/databases/$(database)/documents/convites/$(request.auth.token.email)).data; }
+    function temTec() { return exists(/databases/$(database)/documents/config/tecnicos); }
+    function tecnico() { return request.auth != null && temTec() && (request.auth.uid in get(/databases/$(database)/documents/config/tecnicos).data.uids); }
 
+    match /config/tecnicos {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && !temTec();
+      allow update: if tecnico();
+    }
     match /empresas/{e} {
-      allow read, update: if membro(e);
+      allow read, update: if membro(e) || tecnico();
       allow create: if membro(e) && e == request.auth.uid;
     }
     match /membros/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || dono(resource.data.empresa));
+      allow read: if request.auth != null && (request.auth.uid == uid || dono(resource.data.empresa) || tecnico());
       allow create: if request.auth != null && request.auth.uid == uid && (
         (request.resource.data.empresa == uid && request.resource.data.perfil == 'dono')
         || (conviteExiste() && convite().empresa == request.resource.data.empresa && convite().perfil == request.resource.data.perfil));
