@@ -1381,5 +1381,90 @@ renderPiloto=function(){_rp11();if(typeof PSEL!=='undefined'&&PSEL)return;const 
  d.innerHTML=`<h2 style="margin:18px 0 10px">Áreas para marcar no mapa</h2><div class="muted small" style="margin:-6px 0 10px">Aplicações recentes ainda sem a área desenhada. Toque para marcar onde você aplicou.</div>${marcar.map(a=>{const p=prop(a.prop);return`<div class="card" style="cursor:pointer;margin-bottom:10px" onclick="mapaTalhao('${a.id}')"><div class="flex between"><b style="font-size:16px">${esc(p.nome)}</b><span class="tag at">marcar área</span></div><div class="muted small" style="margin-top:4px">${fD(a.data)} · ${a.itens.map(i=>esc(i.cultura)).join(', ')} · ${N(haItens(a.itens),1)} ha</div></div>`}).join('')}`;
  cont.appendChild(d)}}
 
+/* boot() agora é chamado no fim do a12.js */
+/* ===================== 10/12 (parte 1): perfis, convite por WhatsApp, cópia só p/ técnico, semáforo do orçamento ===================== */
+
+/* ---------- mais perfis de acesso ---------- */
+for(const k in PERFIS)delete PERFIS[k];
+PERFIS.dono='Administrador (vê tudo)';
+PERFIS.socio='Sócio (vê tudo)';
+PERFIS.financeiro='Financeiro e agenda';
+PERFIS.campo='Agenda e clientes (sem financeiro)';
+PERFIS.piloto='Só app do piloto';
+PERM.socio=null; /* vê tudo, como o administrador */
+PERM.campo=['painel','agenda','clientes','guia'];
+function podeGerirAcessos(){return U&&(U.perfil==='dono'||U.perfil==='socio')}
+
+/* ---------- convite por WhatsApp (nuvem) ---------- */
+function siteLink(){return location.origin+location.pathname}
+function msgConvite(u){return `Olá, ${(u.nome||'').split(' ')[0]}! Você foi convidado para usar o sistema ${D.empresa.nome} (Voo Certo).\n\nPara entrar:\n1) Abra: ${siteLink()}\n2) Toque em "Criar conta"\n3) Use este e-mail: ${u.login}\n4) Crie a sua senha\n\nSeu acesso: ${PERFIS[u.perfil]||u.perfil}.`}
+function copiarLinkConvite(){const l=siteLink();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(l).then(()=>toast('Link copiado')).catch(()=>toast(l));else toast(l)}
+function conviteWAModal(email){const u=D.usuarios.find(x=>x.login===email);if(!u)return;
+ modal('Convite criado',`<p>Convite criado para <b>${esc(u.nome)}</b> (${esc(email)}).</p>
+ <p class="small muted" style="margin-top:-4px">Mande o link pelo WhatsApp. A pessoa abre, toca em <b>Criar conta</b> e usa este e-mail para criar a senha dela. Enquanto não criar, fica como "convidado".</p>
+ <label class="f">WhatsApp da pessoa (com DDD)<input id="cv-tel" value="${esc(u.tel||'')}" placeholder="Ex.: 27 99999-8888" inputmode="tel"></label>
+ <div class="ok-box" style="margin-top:10px;white-space:pre-wrap">${esc(msgConvite(u))}</div>`,
+ `<button class="btn sec" onclick="copiarLinkConvite()">Copiar link</button><button class="btn" onclick="abrirConviteWA('${esc(email)}')">${ic('whats')}Enviar pelo WhatsApp</button>`)}
+function abrirConviteWA(email){const u=D.usuarios.find(x=>x.login===email);if(!u)return;const tel=(($('#cv-tel')&&$('#cv-tel').value)||u.tel||'').trim();if(!tel.replace(/\D/g,'')){toast('Informe o número do WhatsApp','at');return}if(tel!==u.tel){u.tel=tel;salvar()}window.open(wa(tel,msgConvite(u)),'_blank');fechar()}
+
+if(NUVEM){
+editarUsuario=function(login){if(!podeGerirAcessos()){toast('Só o administrador ou um sócio pode convidar pessoas','at');return}
+ const u=login?D.usuarios.find(x=>x.login===login):{nome:'',login:'',perfil:'financeiro',tel:''};
+ modal(login?'Editar acesso':'Convidar pessoa',`<div class="form"><label class="f">Nome<input id="us-n" value="${esc(u.nome)}"></label><label class="f">E-mail<input id="us-l" type="email" value="${esc(u.login)}" ${login?'disabled':''} autocapitalize="none"></label><label class="f">WhatsApp (com DDD)<input id="us-tel" value="${esc(u.tel||'')}" placeholder="Ex.: 27 99999-8888" inputmode="tel"></label><label class="f">Pode ver<select id="us-p">${Object.entries(PERFIS).filter(([k])=>k!=='dono'||login===u.login&&u.perfil==='dono').map(([k,n])=>`<option value="${k}" ${k===u.perfil?'selected':''}>${n}</option>`).join('')}</select></label></div>${!login?'<p class="small muted">Ao salvar, você já pode mandar o convite pelo WhatsApp com o link do site.</p>':''}`,
+ `${login&&u.perfil!=='dono'?`<button class="btn verm" onclick="removerAcesso('${esc(login)}')">Remover acesso</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarUsuario('${esc(login||'')}')">${login?'Salvar':'Convidar'}</button>`)};
+
+salvarUsuario=async function(login){if(!podeGerirAcessos()){toast('Sem permissão','at');return}
+ const nome=$('#us-n').value.trim(),email=(login||$('#us-l').value.trim()).toLowerCase(),perfil=$('#us-p').value,tel=($('#us-tel')?$('#us-tel').value.trim():'');
+ if(!nome||!email.includes('@')){toast('Preencha nome e e-mail','no');return}
+ try{if(!login){if(D.usuarios.some(u=>u.login===email)){toast('Essa pessoa já está na lista','no');return}await FB.fs.setDoc(ref('convites',email),{empresa:EMP,perfil,nome,por:U.login,tel});D.usuarios.push({login:email,nome,perfil,tel,pendente:true});registrar('Convidou '+email)}
+  else{const u=D.usuarios.find(x=>x.login===login);if(u.pendente)await FB.fs.setDoc(ref('convites',email),{empresa:EMP,perfil,nome,por:U.login,tel});else if(u.uid)await FB.fs.setDoc(ref('membros',u.uid),{perfil,nome},{merge:true});Object.assign(u,{nome,perfil,tel});registrar('Alterou acesso de '+email)}
+  salvar();fechar();render();if(!login)setTimeout(()=>conviteWAModal(email),40);else toast('Acesso salvo')}catch(x){toast(erroFB(x),'no')}};
+
+cardUsuarios=function(){const pode=podeGerirAcessos();
+ let rows=D.usuarios.filter(u=>u.login&&u.login.includes('@')).map(u=>{const acoes=[];
+  if(u===U)acoes.push(`<button class="btn sec mini" onclick="trocarMinhaSenha()">Trocar minha senha</button>`);
+  else if(pode)acoes.push(`<button class="btn sec mini" onclick="editarUsuario('${esc(u.login)}')">${ic('lapis')}Editar</button>`);
+  if(pode&&u!==U)acoes.push(u.tel?`<a class="btn sec mini" target="_blank" rel="noopener" href="${wa(u.tel,msgConvite(u))}">${ic('whats')}${u.pendente?'Enviar convite':'WhatsApp'}</a>`:`<button class="btn sec mini" onclick="conviteWAModal('${esc(u.login)}')">${ic('whats')}${u.pendente?'Enviar convite':'WhatsApp'}</button>`);
+  return`<tr><td><b>${esc(u.nome)}</b>${u===U?' <span class="muted small">(você)</span>':''}</td><td>${esc(u.login)}</td><td>${PERFIS[u.perfil]||esc(u.perfil)}</td><td>${u.pendente?'<span class="tag at">convidado, falta criar a conta</span>':'<span class="tag ok">ativo</span>'}</td><td><div class="flex" style="gap:6px;flex-wrap:wrap">${acoes.join('')}</div></td></tr>`}).join('');
+ if(window.__temTecnico||TECNICO)rows+=`<tr style="opacity:.92"><td><b>Suporte técnico</b></td><td class="muted">acesso do desenvolvedor</td><td>Tudo (manutenção)</td><td><span class="tag ok">ativo</span></td><td><span class="muted small" title="Conta de manutenção do desenvolvedor do sistema. Não pode ser editada nem removida pelo administrador.">🔒 fixo</span></td></tr>`;
+ return card('Quem pode entrar',`<p class="small muted" style="margin-top:-4px">Cada pessoa entra com o próprio e-mail e senha, em qualquer aparelho. Convide a pessoa e mande o link pelo WhatsApp; ela abre o site e toca em <b>Criar conta</b> com esse e-mail.</p><div class="tb"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Pode ver</th><th>Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`)};
+}
+
+/* ---------- cópia de segurança: cliente só baixa; restaurar/apagar só o técnico ---------- */
+function cardCopia(){const tec=TECNICO||(D&&D.demo);
+ return card('Cópia de segurança',`<p class="small">Baixe uma cópia dos seus dados de vez em quando e guarde em local seguro.</p><div class="flex"><button class="btn sec" onclick="backup()">Baixar cópia</button></div>
+ ${tec?`<div style="margin-top:14px;border-top:1px solid var(--linha);padding-top:12px"><p class="small"><b>${D&&D.demo?'Exemplo':'Suporte técnico'}.</b> Restaurar uma cópia ou recomeçar do zero.</p><div class="flex"><label class="btn sec" style="cursor:pointer">Restaurar cópia<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label><button class="btn verm" onclick="zerar()">${D&&D.demo?'Sair do exemplo e começar o meu':'Apagar tudo e começar do zero'}</button></div></div>`
+ :`<p class="small muted" style="margin-top:12px">Para <b>restaurar uma cópia</b> ou <b>recomeçar do zero</b>, fale com o suporte técnico — por segurança, essas ações ficam só com ele.</p>`}`)}
+VIEWS.acessos=()=>`<div class="topo"><div><h1>Acessos</h1><p>Quem entra no sistema, com qual login, senha e o que pode ver.</p></div>${(!NUVEM||podeGerirAcessos())?`<button class="btn" onclick="editarUsuario()">${ic('mais')}${NUVEM?'Convidar pessoa':'Novo usuário'}</button>`:''}</div>
+ ${cardUsuarios()}
+ <div class="g2">${card('Dados da empresa e sede',`<p class="small" style="margin-top:0">O nome da empresa, o telefone, o ponto da sede no mapa e todos os preços e custos ficam em <b>Configurações</b>.</p><button class="btn sec" onclick="ir('config')">${ic('config')}Abrir Configurações</button>`)}
+ ${cardCopia()}</div>
+ ${card('Histórico de ações',`<div class="tb" style="max-height:340px;overflow:auto"><table><tbody>${[...D.log].reverse().slice(0,80).map(l=>`<tr><td class="small muted" style="white-space:nowrap">${fD(l.ts.slice(0,10))} ${l.ts.slice(11)}</td><td class="small"><b>${esc(l.user)}</b></td><td class="small">${esc(l.acao)}</td></tr>`).join('')}</tbody></table></div>`)}`;
+
+/* ---------- semáforo do orçamento (só o dono vê o custo) ---------- */
+(()=>{const st=document.createElement('style');st.textContent='.erro-box{border-radius:12px;padding:12px 14px;background:#fdebeb;border:1px solid #e3a3a3;font-size:14px;color:#7a1f1f}[data-tema=escuro] .erro-box{background:#3a1515;border-color:#6d2323;color:#f3c0c0}.vc-sem ul{margin:6px 0 0;padding-left:18px}.vc-sem li{margin-bottom:3px}';document.head.appendChild(st)})();
+function orcDiag(o,k){const cc=calcCustos();const custoHa=cc.custoHa;const margem=k.total?k.lucro/k.total:0;
+ const precoHa=o.cobranca==='hora'?((+o.precoHora||0)/Math.max(.1,D.custos.haHora)):(+o.precoHa||0);
+ let nivel,titulo;const pts=[];
+ if(k.lucro<=0){nivel='no';titulo='Não vale a pena neste preço';pts.push(`Você paga para trabalhar: o custo (${R$(k.custo)}) ficou maior que o total do cliente (${R$(k.total)}).`)}
+ else if(margem<0.12){nivel='no';titulo='Lucro muito baixo'}
+ else if(margem<0.25){nivel='at';titulo='Dá lucro, mas está apertado'}
+ else{nivel='bom';titulo='Bom negócio'}
+ if(precoHa>0&&precoHa<custoHa)pts.push(`Seu preço de ${R$(precoHa)}/ha está <b>abaixo do seu custo real</b> de ${R$(custoHa)}/ha.`);
+ else if(precoHa>0&&precoHa<custoHa*1.3)pts.push(`Seu preço (${R$(precoHa)}/ha) está pouco acima do custo (${R$(custoHa)}/ha) — margem pequena.`);
+ if(k.servico>0&&k.desl>k.servico*0.35)pts.push(`O deslocamento (${R$(k.desl)}) pesa muito perto do serviço (${R$(k.servico)}). Veja se dá para juntar com outro serviço na região ou cobrar melhor o km.`);
+ if(o.desconto>0&&o.desconto>=k.lucro)pts.push(`O desconto de ${R$(o.desconto)} está comendo quase todo o lucro.`);
+ if(k.ha>0&&k.ha<5)pts.push(`Área pequena (${N(k.ha,1)} ha): o custo fixo e o deslocamento pesam mais por hectare.`);
+ if(nivel!=='bom'){const alvo=Math.ceil(custoHa*1.35/5)*5;if(precoHa>0&&precoHa<alvo)pts.push(`Para uma margem mais confortável, um preço perto de <b>${R$(alvo)}/ha</b> ajudaria.`)}
+ return{nivel,titulo,margem,pts}}
+function semBox(k,g){const cls=g.nivel==='bom'?'ok-box':g.nivel==='at'?'aviso':'erro-box';const em=g.nivel==='bom'?'🟢':g.nivel==='at'?'🟡':'🔴';
+ return`<div class="${cls} vc-sem" style="margin-top:10px"><b>${em} ${g.titulo}</b> <span class="small">(só você vê isto — não vai para o cliente)</span><div style="margin-top:4px">Custo estimado: <b>${R$(k.custo)}</b> · Lucro: <b>${R$(k.lucro)}</b>${k.total?` · margem <b>${Math.round(g.margem*100)}%</b>`:''}</div>${g.pts.length?`<ul>${g.pts.map(p=>`<li>${p}</li>`).join('')}</ul>`:''}</div>`}
+atuOrc=function(){const el=$('#or-res');if(!el)return;const o=lerOrc();const k=calcOrc(o);const g=orcDiag(o,k);
+ el.innerHTML=`<div class="res"><div><span>Área</span><b>${N(k.ha,1)} ha</b></div><div><span>Horas de voo estimadas</span><b>${N(k.horas,1)} h</b></div><div><span>Calda total</span><b>${N(k.calda)} L</b></div><div><span>Serviço</span><b>${R$(k.servico)}</b></div><div><span>Deslocamento</span><b>${R$(k.desl)}</b></div><div><span>Total para o cliente</span><b>${R$(k.total)}</b></div></div>${semBox(k,g)}`};
+if(typeof verOrc==='function'){const _verOrc12=verOrc;
+verOrc=function(id){_verOrc12(id);const o=D.orcs.find(x=>x.id===id);if(!o)return;const k=calcOrc(o);const g=orcDiag(o,k);const box=$('#modal .box');if(!box)return;
+ [...box.querySelectorAll('.muted.small')].forEach(e=>{if(/Seu lucro estimado/.test(e.textContent))e.style.display='none'});
+ const ac=box.querySelector('.acoes');const d=document.createElement('div');d.innerHTML=semBox(k,g);if(ac)box.insertBefore(d,ac);else box.appendChild(d)}}
+
 boot();
 </script></body></html>
