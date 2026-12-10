@@ -1466,5 +1466,154 @@ verOrc=function(id){_verOrc12(id);const o=D.orcs.find(x=>x.id===id);if(!o)return
  [...box.querySelectorAll('.muted.small')].forEach(e=>{if(/Seu lucro estimado/.test(e.textContent))e.style.display='none'});
  const ac=box.querySelector('.acoes');const d=document.createElement('div');d.innerHTML=semBox(k,g);if(ac)box.insertBefore(d,ac);else box.appendChild(d)}}
 
+/* boot() agora é chamado no fim do a13.js */
+/* ===================== 10/12 (parte 2): frota (patrimônio, gerador, tanques/peças, custo por equipamento) + financeiro (sócios, gráficos) ===================== */
+
+/* ---------- helpers de frota / patrimônio ---------- */
+function geradores(){return D.geradores||(D.geradores=[])}
+function veiculosList(){if(D.veiculos&&D.veiculos.length)return D.veiculos;const c=D.custos;return c.veiculoValor?[{id:'v0',nome:c.veiculoModelo||'Veículo',valor:+c.veiculoValor||0}]:[]}
+function valBaterias(d){return soma(d.baterias||[],b=>(+b.valor||+D.custos.bateriaValor||0))}
+function valEquip(d){return soma(d.equip||[],e=>(+e.valor||0)*(+e.qtd||1))}
+function valDroneTudo(d){return(+d.valor||0)+valBaterias(d)+valEquip(d)}
+function patrimonio(){const drones=soma(D.drones,d=>+d.valor||0),baterias=soma(D.drones,d=>valBaterias(d)),equip=soma(D.drones,d=>valEquip(d)),gerad=soma(geradores(),g=>+g.valor||0),veic=soma(veiculosList(),v=>+v.valor||0);return{drones,baterias,equip,gerad,veic,total:drones+baterias+equip+gerad+veic}}
+function gastoEquip(refId){const manut=soma(D.manut.filter(m=>m.drone===refId),m=>m.custo);const lanc=soma(D.lanc.filter(l=>l.tipo==='saida'&&l.drone===refId),l=>l.valor);return manut+lanc}
+function gastoEquip12(refId){const ini=addMeses(hoje(),-12);const manut=soma(D.manut.filter(m=>m.drone===refId&&(m.data||'')>=ini),m=>m.custo);const lanc=soma(D.lanc.filter(l=>l.tipo==='saida'&&l.drone===refId&&(l.venc||l.data)>=ini),l=>l.valor);return manut+lanc}
+
+/* card "Desempenho real (cronômetro do piloto)" — preservado do a7, para não se perder ao redefinir VIEWS.frota */
+function frotaCron(){const M=D.apls.filter(a=>a.tempoAplMin>0);const V=D.apls.filter(a=>a.tempoAtendMin>0);const haM=soma(M,a=>haItens(a.itens)),minM=soma(M,a=>a.tempoAplMin);
+ const rec=[...D.apls].filter(a=>a.tempoAplMin||a.tempoAtendMin).sort((a,b)=>a.data<b.data?1:-1).slice(0,8);
+ return card('Desempenho real (medido pelo cronômetro do piloto)',M.length||V.length?`<div class="res"><div><span>Hectares por hora de verdade</span><b>${minM?N(haM/(minM/60),1):'—'} ha/h</b><span>no cadastro: ${N(D.custos.haHora,1)} ha/h</span></div><div><span>Tempo médio de aplicação</span><b>${M.length?hm(minM/M.length):'—'}</b></div><div><span>Tempo médio da visita</span><b>${V.length?hm(soma(V,a=>a.tempoAtendMin)/V.length):'—'}</b><span>da saída até concluir</span></div><div><span>Horas de drone medidas</span><b>${N(minM/60,1)} h</b><span>${M.length} aplicações</span></div></div>
+ <div class="tb" style="margin-top:10px"><table><thead><tr><th>Data</th><th>Propriedade</th><th class="num">ha</th><th>Visita</th><th>Drone</th><th class="num">ha/h</th></tr></thead><tbody>${rec.map(a=>`<tr class="click" onclick="verAplicacao('${a.id}')"><td>${fD(a.data)}</td><td>${esc(prop(a.prop).nome)}</td><td class="num">${N(haItens(a.itens),1)}</td><td>${a.tempoAtendMin?hm(a.tempoAtendMin):'—'}</td><td>${a.tempoAplMin?hm(a.tempoAplMin):'—'}</td><td class="num">${a.tempoAplMin?N(haItens(a.itens)/(a.tempoAplMin/60),1):'—'}</td></tr>`).join('')}</tbody></table></div>
+ ${minM?`<div class="flex" style="margin-top:8px"><button class="btn sec mini" onclick="setCusto('haHora',${(Math.round(haM/(minM/60)*10)/10)});render();toast('Hectares por hora atualizados')">Usar ${N(haM/(minM/60),1)} ha/h nos meus custos</button></div>`:''}`:'<div class="vazio">Quando o piloto usar os cronômetros no App do piloto, aparece aqui quanto tempo leva cada visita e quantos hectares o drone faz por hora de verdade.</div>')}
+
+/* ---------- Frota: drone com baterias (valor), tanques/peças, gerador ligado, patrimônio, custo por equipamento ---------- */
+VIEWS.frota=()=>{const pat=patrimonio();
+ return`<div class="topo"><div><h1>Frota</h1><p>Seus drones, baterias, tanques, peças e geradores — e quanto cada equipamento custa para manter.</p></div><div class="flex"><button class="btn sec" onclick="novaManut()">${ic('mais')}Registrar manutenção</button><button class="btn sec" onclick="editarGerador()">${ic('mais')}Gerador</button><button class="btn sec" onclick="editarDrone()">${ic('mais')}Adicionar drone</button></div></div>
+ ${card('Patrimônio investido',`<div class="res"><div><span>Total na frota</span><b>${R$(pat.total)}</b></div><div><span>Drones</span><b>${R$(pat.drones)}</b></div><div><span>Baterias</span><b>${R$(pat.baterias)}</b></div><div><span>Tanques e peças</span><b>${R$(pat.equip)}</b></div><div><span>Geradores</span><b>${R$(pat.gerad)}</b></div><div><span>Veículos</span><b>${R$(pat.veic)}</b></div></div><p class="small muted" style="margin-top:6px">Soma o que você pagou em cada equipamento. Os valores vêm do cadastro de cada drone, bateria, tanque/peça, gerador e do veículo (em Configurações).</p>`)}
+ ${D.drones.map(d=>{const prox=Math.ceil((d.horas+1)/250)*250;const falta=prox-d.horas;const ms=D.manut.filter(m=>m.drone===d.id).sort((a,b)=>a.data<b.data?1:-1);const gasto=gastoEquip(d.id);const g12=gastoEquip12(d.id);const ger=geradores().filter(g=>g.drone===d.id);
+ return`<div class="card"><div class="flex" style="align-items:flex-start;gap:18px"><div style="width:120px;height:120px;color:var(--verde);background:var(--verde-cl);border-radius:20px;padding:14px;flex:none">${DRONE_SVG.replace('<svg ','<svg style="width:100%;height:100%" ')}</div>
+ <div class="grow"><div class="flex between"><h2 style="margin:0">${esc(d.nome)} · ${esc(d.modelo)}</h2><button class="btn sec mini" onclick="editarDrone('${d.id}')">${ic('lapis')}Editar</button></div><div class="muted small">Série ${esc(d.serie||'—')} · SISANT ${esc(d.sisant||'—')} · tanque ${d.tanque||'—'} L · comprado em ${fD(d.compra)} por ${R$(d.valor)}</div>
+ <div class="res" style="margin-top:12px"><div><span>Horas de voo</span><b>${N(d.horas)} h</b></div><div class="${falta<25?'ruim':''}"><span>Próxima revisão</span><b>em ${N(falta)} h</b></div><div><span>Custo p/ manter (12 meses)</span><b>${R$(g12)}</b></div><div><span>Custo total já gasto</span><b>${R$(gasto)}</b></div><div><span>Patrimônio deste drone</span><b>${R$(valDroneTudo(d))}</b><span>com baterias, tanques e peças</span></div></div></div></div>
+ <h3 style="margin:18px 0 8px">Baterias</h3><div class="tb"><table><thead><tr><th>Bateria</th><th class="num">Ciclos</th><th>Vida útil usada</th><th class="num">Saúde</th><th class="num">Valor</th><th></th></tr></thead><tbody>${d.baterias.map((b,i)=>{const u=b.ciclos/Math.max(1,D.custos.bateriaCiclos);return`<tr><td><b>${esc(b.id)}</b></td><td class="num">${b.ciclos}</td><td style="min-width:140px"><div style="height:10px;background:var(--card2);border-radius:5px;overflow:hidden"><i style="display:block;height:10px;width:${clamp(u*100,0,100)}%;background:${u>.8?'var(--verm)':u>.6?'var(--amb)':'var(--verde)'}"></i></div><span class="small muted">${Math.round(u*100)}% de ${D.custos.bateriaCiclos} ciclos</span></td><td class="num">${b.saude}%</td><td class="num">${R$(b.valor||D.custos.bateriaValor||0)}</td><td><button class="btn sec mini" onclick="editarBat('${d.id}',${i})">${ic('lapis')}</button></td></tr>`}).join('')}</tbody></table></div><button class="btn sec mini" style="margin-top:8px" onclick="editarBat('${d.id}',-1)">${ic('mais')}Bateria</button>
+ <h3 style="margin:18px 0 8px">Tanques e peças</h3>${(d.equip&&d.equip.length)?`<div class="tb"><table><thead><tr><th>Item</th><th class="num">Qtd</th><th class="num">Valor (cada)</th><th class="num">Total</th><th></th></tr></thead><tbody>${d.equip.map((e,i)=>`<tr><td>${esc(e.nome)} <span class="muted small">${esc(e.tipo||'')}</span></td><td class="num">${e.qtd||1}</td><td class="num">${R$(e.valor||0)}</td><td class="num">${R$((e.valor||0)*(e.qtd||1))}</td><td><button class="btn sec mini" onclick="editarEquip('${d.id}',${i})">${ic('lapis')}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="vazio">Nenhum tanque ou peça cadastrado.</div>'}<button class="btn sec mini" style="margin-top:8px" onclick="editarEquip('${d.id}',-1)">${ic('mais')}Tanque / peça</button>
+ <h3 style="margin:18px 0 8px">Gerador deste drone</h3>${ger.length?ger.map(g=>`<div class="item"><div class="grow"><b>${esc(g.nome)}</b> <span class="muted small">${esc(g.modelo||'')} · ${R$(g.valor)}</span></div><button class="btn sec mini" onclick="editarGerador('${g.id}')">${ic('lapis')}</button></div>`).join(''):'<div class="small muted">Nenhum gerador ligado a este drone. Use o botão “Gerador” no topo e escolha este drone.</div>'}
+ <h3 style="margin:18px 0 8px">Manutenções</h3>${ms.length?`<div class="tb"><table><thead><tr><th>Data</th><th>Tipo</th><th>O que foi feito</th><th class="num">Custo</th></tr></thead><tbody>${ms.map(m=>`<tr><td>${fD(m.data)}</td><td><span class="tag ${m.tipo==='Corretiva'?'no':'ok'}">${m.tipo}</span></td><td>${esc(m.desc)}</td><td class="num">${R$(m.custo)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="vazio">Nenhuma manutenção registrada.</div>'}</div>`}).join('')}
+ ${(()=>{const sg=geradores().filter(g=>!g.drone);return sg.length?card('Geradores sem drone definido',`<div class="tb"><table><thead><tr><th>Nome</th><th>Modelo</th><th class="num">Valor</th><th></th></tr></thead><tbody>${sg.map(g=>`<tr><td><b>${esc(g.nome)}</b></td><td>${esc(g.modelo||'')}</td><td class="num">${R$(g.valor)}</td><td><button class="btn sec mini" onclick="editarGerador('${g.id}')">${ic('lapis')}</button></td></tr>`).join('')}</tbody></table></div>`):''})()}
+ ${frotaCron()}`};
+
+/* bateria com valor */
+editarBat=function(did,i){const d=D.drones.find(x=>x.id===did);const b=i>=0?d.baterias[i]:{id:'B'+(d.baterias.length+1),ciclos:0,saude:100,valor:+D.custos.bateriaValor||0};
+ modal('Bateria',`<div class="form"><label class="f">Nome<input id="bt-i" value="${esc(b.id)}"></label><label class="f">Ciclos<input id="bt-c" type="number" value="${b.ciclos}"></label><label class="f">Saúde (%)<input id="bt-s" type="number" value="${b.saude}"></label><label class="f">Valor pago (R$)<input id="bt-v" type="number" value="${b.valor||D.custos.bateriaValor||0}"></label></div>`,`${i>=0?`<button class="btn verm" onclick="D.drones.find(x=>x.id==='${did}').baterias.splice(${i},1);salvar();fechar();render()">Excluir</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarBat('${did}',${i})">Salvar</button>`)};
+salvarBat=function(did,i){const d=D.drones.find(x=>x.id===did);const b={id:$('#bt-i').value||'B',ciclos:+$('#bt-c').value||0,saude:+$('#bt-s').value||0,valor:+$('#bt-v').value||0};if(i>=0)d.baterias[i]=b;else d.baterias.push(b);registrar('Salvou bateria '+b.id);salvar();fechar();render()};
+
+/* tanques e peças do drone */
+function editarEquip(did,i){const d=D.drones.find(x=>x.id===did);const e=i>=0?d.equip[i]:{tipo:'Tanque',nome:'',qtd:1,valor:0};
+ modal(i>=0?'Editar item':'Tanque / peça',`<div class="form"><label class="f">Tipo<select id="eq-t">${['Tanque','Hélice','Bico','Bomba','Sensor','Carregador','Outro'].map(t=>`<option ${t===e.tipo?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Nome / descrição<input id="eq-n" value="${esc(e.nome||'')}" placeholder="Ex.: Tanque 40 L"></label><label class="f">Quantidade<input id="eq-q" type="number" value="${e.qtd||1}"></label><label class="f">Valor de cada (R$)<input id="eq-v" type="number" value="${e.valor||0}"></label></div>`,`${i>=0?`<button class="btn verm" onclick="D.drones.find(x=>x.id==='${did}').equip.splice(${i},1);salvar();fechar();render()">Excluir</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarEquip('${did}',${i})">Salvar</button>`)}
+function salvarEquip(did,i){const d=D.drones.find(x=>x.id===did);d.equip=d.equip||[];const e={tipo:$('#eq-t').value,nome:$('#eq-n').value.trim()||$('#eq-t').value,qtd:+$('#eq-q').value||1,valor:+$('#eq-v').value||0};if(i>=0)d.equip[i]=e;else d.equip.push(e);registrar('Salvou item da frota: '+e.nome);salvar();fechar();render()}
+
+/* geradores (ligados a um drone) */
+function editarGerador(id){const g=id?geradores().find(x=>x.id===id):{nome:'Gerador '+(geradores().length+1),modelo:'',valor:0,drone:D.drones[0]?D.drones[0].id:'',compra:hoje()};
+ modal(id?'Editar gerador':'Adicionar gerador',`<div class="form"><label class="f">Nome<input id="ge-n" value="${esc(g.nome||'')}"></label><label class="f">Modelo<input id="ge-m" value="${esc(g.modelo||'')}"></label><label class="f">Valor (R$)<input id="ge-v" type="number" value="${g.valor||0}"></label><label class="f">Ligado ao drone<select id="ge-d"><option value="">— não definido —</option>${D.drones.map(d=>`<option value="${d.id}" ${d.id===g.drone?'selected':''}>${esc(d.nome)} · ${esc(d.modelo)}</option>`).join('')}</select></label><label class="f">Data da compra<input id="ge-c" type="date" value="${g.compra||hoje()}"></label></div>`,`${id?`<button class="btn verm" onclick="D.geradores=geradores().filter(x=>x.id!=='${id}');salvar();fechar();render()">Excluir</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarGerador('${id||''}')">Salvar</button>`)}
+function salvarGerador(id){const o={nome:$('#ge-n').value.trim()||'Gerador',modelo:$('#ge-m').value.trim(),valor:+$('#ge-v').value||0,drone:$('#ge-d').value||'',compra:$('#ge-c').value};if(id)Object.assign(geradores().find(x=>x.id===id),o);else geradores().push({id:uid('ge'),...o});registrar('Salvou gerador '+o.nome);salvar();fechar();render()}
+
+/* ---------- lançamento ligado a um drone/equipamento ---------- */
+if(typeof editarLanc==='function'){const _editarLanc13=editarLanc;
+editarLanc=function(id,tipo){_editarLanc13(id,tipo);const l=id?D.lanc.find(x=>x.id===id):null;const t=l?l.tipo:tipo;if(t!=='saida')return;const cl=$('#el-cl');if(!cl)return;
+ const opts=[`<option value="">— nenhum —</option>`].concat(D.drones.map(d=>`<option value="${d.id}" ${l&&l.drone===d.id?'selected':''}>${esc(d.nome)} · ${esc(d.modelo)}</option>`),geradores().map(g=>`<option value="${g.id}" ${l&&l.drone===g.id?'selected':''}>${esc(g.nome)} (gerador)</option>`));
+ const lab=document.createElement('label');lab.className='f';lab.innerHTML=`Equipamento (frota)<select id="el-drone">${opts.join('')}</select>`;cl.closest('label').insertAdjacentElement('afterend',lab)}}
+if(typeof salvarLanc==='function'){const _salvarLanc13=salvarLanc;
+salvarLanc=function(id,tipo){const drv=$('#el-drone')?$('#el-drone').value:'';const before=new Set(D.lanc.map(l=>l.id));_salvarLanc13(id,tipo);
+ const targets=id?D.lanc.filter(l=>l.id===id):D.lanc.filter(l=>!before.has(l.id));let ch=false;targets.forEach(l=>{if(drv){if(l.drone!==drv){l.drone=drv;ch=true}}else if(l.drone){delete l.drone;ch=true}});if(ch)salvar()}}
+/* manutenção também pode cair como saída ligada ao drone */
+if(typeof salvarManut==='function'){const _salvarManut13=salvarManut;
+salvarManut=function(){const dId=$('#mn-d')?$('#mn-d').value:'';const before=new Set(D.lanc.map(l=>l.id));_salvarManut13();const novo=D.lanc.filter(l=>!before.has(l.id));if(dId)novo.forEach(l=>{l.drone=dId});if(novo.length)salvar()}}
+
+/* ---------- Financeiro: sócios + gráficos ---------- */
+function socN(){return Math.max(1,Math.round((D.socios&&+D.socios.n)||2))}
+function setSocN(v){D.socios=D.socios||{};D.socios.n=Math.max(1,Math.round(+v||1));salvar();render()}
+function finSocios(){const H=hoje();const n=socN();const cur=mesStats(H.slice(0,7));const liqCur=cur.ent-cur.sai;
+ const meses=[...Array(6)].map((_,i)=>{const y=addMeses(H.slice(0,8)+'15',i-5).slice(0,7);const m=mesStats(y);return{ym:y,...m,liq:m.ent-m.sai}});
+ const soma6=meses.reduce((s,m)=>s+m.liq,0);
+ return`<div class="aviso" style="background:var(--verde-cl);border-color:transparent">Divisão igual entre <b>${n}</b> ${n>1?'sócios':'sócio'} (partes iguais). Mostra o que sobra depois de todas as entradas e saídas do mês, inclusive pró-labore e despesas.</div>
+ ${card('Resultado de '+MESL[+H.slice(5,7)-1]+' (mês atual)',`<div class="res"><div><span>Entrou</span><b>${R$(cur.ent)}</b></div><div><span>Saiu</span><b>${R$(cur.sai)}</b></div><div class="${liqCur>=0?'bom':'ruim'}"><span>Líquido do mês</span><b>${R$(liqCur)}</b></div><div class="${liqCur>=0?'bom':'ruim'}"><span>Para cada sócio</span><b>${R$(liqCur/n)}</b></div></div>
+  <div class="flex" style="margin-top:10px;align-items:center;gap:8px"><label class="small">Quantos sócios dividem o lucro?</label><input type="number" min="1" style="width:80px" value="${n}" onchange="setSocN(this.value)"></div>`)}
+ ${card('Mês a mês — o que sobrou para cada sócio',`<div class="tb"><table><thead><tr><th>Mês</th><th class="num">Entrou</th><th class="num">Saiu</th><th class="num">Líquido</th><th class="num">Por sócio</th></tr></thead><tbody>${meses.map(m=>`<tr><td>${MESL[+m.ym.slice(5)-1]}/${m.ym.slice(2,4)}</td><td class="num">${R$(m.ent)}</td><td class="num">${R$(m.sai)}</td><td class="num"><b style="color:${m.liq>=0?'var(--verde)':'var(--verm)'}">${R$(m.liq)}</b></td><td class="num"><b>${R$(m.liq/n)}</b></td></tr>`).join('')}<tr style="border-top:2px solid var(--linha)"><td><b>6 meses</b></td><td class="num"></td><td class="num"></td><td class="num"><b>${R$(soma6)}</b></td><td class="num"><b>${R$(soma6/n)}</b></td></tr></tbody></table></div>`)}
+ ${graficoMeses(meses)}`}
+
+/* gráfico de barras: entrou x saiu x resultado, últimos 6 meses */
+function graficoMeses(meses){const H=hoje();if(!meses)meses=[...Array(6)].map((_,i)=>{const y=addMeses(H.slice(0,8)+'15',i-5).slice(0,7);const m=mesStats(y);return{ym:y,...m,liq:m.ent-m.sai}});
+ const W=680,Hh=240,pad=34,bw=(W-pad*2)/meses.length;const mx=Math.max(1,...meses.map(m=>Math.max(m.ent,m.sai)));
+ const y=v=>Hh-pad-(v/mx)*(Hh-pad*2);const base=Hh-pad;
+ const bars=meses.map((m,i)=>{const cx=pad+i*bw+bw/2;const w=Math.min(16,bw/3.2);const he=base-y(m.ent),hs=base-y(m.sai);
+  return`<rect x="${cx-w-2}" y="${y(m.ent)}" width="${w}" height="${Math.max(0,he)}" rx="3" fill="#2e9461"></rect><rect x="${cx+2}" y="${y(m.sai)}" width="${w}" height="${Math.max(0,hs)}" rx="3" fill="#e0a52e"></rect><text x="${cx}" y="${base+16}" text-anchor="middle" font-size="11" fill="var(--txt2,#777)">${MESL[+m.ym.slice(5)-1].slice(0,3)}</text><text x="${cx}" y="${y(Math.max(m.ent,m.sai))-4}" text-anchor="middle" font-size="10" fill="${m.liq>=0?'#2e9461':'#c0392b'}">${m.liq>=0?'+':''}${Math.round(m.liq/1000)}k</text>`}).join('');
+ return card('Gráfico: entradas, saídas e resultado (6 meses)',`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Entradas e saídas mês a mês"><line x1="${pad}" y1="${base}" x2="${W-pad}" y2="${base}" stroke="var(--linha,#ddd)"></line>${bars}</svg></div><div class="flex small" style="gap:16px;margin-top:4px"><span><span style="display:inline-block;width:12px;height:12px;background:#2e9461;border-radius:3px;vertical-align:-1px"></span> Entrou</span><span><span style="display:inline-block;width:12px;height:12px;background:#e0a52e;border-radius:3px;vertical-align:-1px"></span> Saiu</span><span class="muted">O número em cima é o resultado do mês (em milhares de R$).</span></div>`)}
+
+/* adiciona a aba Sócios e o gráfico no resumo do Financeiro */
+VIEWS.financeiro=()=>{const sub=SUB.financeiro||'resumo';return`<div class="topo"><div><h1>Financeiro</h1><p>Entradas, saídas, fluxo de caixa, gráficos e a divisão entre os sócios.</p></div><div class="flex"><button class="btn" onclick="editarLanc(null,'entrada')">${ic('mais')}Entrada</button><button class="btn sec" onclick="editarLanc(null,'saida')">${ic('mais')}Saída</button></div></div>
+ ${subabas('financeiro',[['resumo','Resumo e fluxo'],['socios','Sócios'],['lanc','Lançamentos'],['custos','Meus custos x preço']])}${sub==='lanc'?finLanc():sub==='custos'?finCustos():sub==='socios'?finSocios():finResumo()+graficoMeses()}`};
+
+/* boot() agora é chamado no fim do a14.js */
+/* ===================== 10/12 (parte 2b): custos de mão de obra por hectare + 2 veículos no orçamento ===================== */
+
+/* ---------- item 4: operador e ajudante por HECTARE (canônico suaHa/ajudanteHa; o motor segue usando suaHora/ajudanteHora derivados) ---------- */
+function migLaborHa(c){c=c||D.custos;if(!c)return;const hh=Math.max(.1,+c.haHora||1);
+ if(c.suaHa==null)c.suaHa=Math.round((+c.suaHora||0)/hh*100)/100;
+ if(c.ajudanteHa==null)c.ajudanteHa=Math.round((+c.ajudanteHora||0)/hh*100)/100;
+ c.suaHora=(+c.suaHa||0)*hh;c.ajudanteHora=(+c.ajudanteHa||0)*hh}
+
+/* GRUPOS_CUSTO: troca os dois campos de mão de obra para por-hectare */
+(function(){const g=GRUPOS_CUSTO[2];g[0]='Custos por hectare e por voo';g[1]='O operador e o ajudante são por hectare. O resto é por hora de voo.';
+ g[2]=g[2].map(it=>it[0]==='suaHora'?['suaHa','Operador / você (R$ por hectare)']:it[0]==='ajudanteHora'?['ajudanteHa','Ajudante (R$ por hectare)']:it)})();
+
+/* setCusto: trata suaHa/ajudanteHa e mantém o motor em sincronia quando muda o haHora */
+const _setCusto14=setCusto;
+setCusto=function(k,v){if(k==='suaHa'||k==='ajudanteHa'){D.custos[k]=+v||0;const hh=Math.max(.1,+D.custos.haHora||1);return _setCusto14(k==='suaHa'?'suaHora':'ajudanteHora',(+v||0)*hh)}
+ _setCusto14(k,v);
+ if(k==='haHora'){const hh=Math.max(.1,+D.custos.haHora||1);let ch=false;if(D.custos.suaHa!=null){D.custos.suaHora=D.custos.suaHa*hh;ch=true}if(D.custos.ajudanteHa!=null){D.custos.ajudanteHora=D.custos.ajudanteHa*hh;ch=true}if(ch){clearTimeout(window._sc);window._sc=setTimeout(salvar,400);atuCustos()}}};
+
+/* finCustos: migra antes de desenhar */
+const _finCustos14=finCustos;
+finCustos=function(){migLaborHa(D.custos);return _finCustos14()};
+
+/* usarSim: ao aplicar valores do simulador, refaz o por-hectare a partir do por-hora simulado */
+if(typeof usarSim==='function'){const _usarSim14=usarSim;
+usarSim=function(){_usarSim14();const hh=Math.max(.1,+D.custos.haHora||1);D.custos.suaHa=Math.round((+D.custos.suaHora||0)/hh*100)/100;D.custos.ajudanteHa=Math.round((+D.custos.ajudanteHora||0)/hh*100)/100;salvar()}}
+
+/* atuCustos: janela de resultado mostra SÓ por hectare (sem "por hora") */
+atuCustos=function(){const el=$('#cx-res');if(!el)return;migLaborHa(D.custos);const k=calcCustos();const c=D.custos;const imp=c.impostos/100;const minHa=k.custoHa/(1-imp);const hh=Math.max(.1,+c.haHora||1);
+ el.innerHTML=card('Resultado',`<div class="veredito ${k.lucroHa>0?(k.margem>.12?'ok':'at'):'no'}" style="margin-bottom:12px">${k.lucroHa>0?(k.margem>.12?'Dá lucro.':'Dá lucro, mas apertado.'):'Neste preço você paga para trabalhar.'} Cada hectare custa ${R$(k.custoHa,2)} e você cobra ${R$(k.precoHaEf,2)}.</div>
+ <div class="res"><div><span>Custo por hectare</span><b>${R$(k.custoHa,2)}</b></div><div class="${k.lucroHa>0?'bom':'ruim'}"><span>Lucro por hectare</span><b>${R$(k.lucroHa,2)}</b></div><div class="${k.lucroMes>0?'bom':'ruim'}"><span>Lucro no mês</span><b>${R$(k.lucroMes)}</b></div><div><span>Margem</span><b>${Math.round(k.margem*100)}%</b></div><div><span>Preço mínimo por hectare</span><b>${R$(minHa,2)}</b></div><div><span>Ponto de equilíbrio</span><b>${isFinite(k.peHa)?N(k.peHa)+' ha':'nunca'}</b></div><div><span>Drone se paga em</span><b>${isFinite(k.payback)?N(k.payback)+' meses':'nunca'}</b></div><div><span>Renda do casal por mês</span><b>${R$(k.suaRenda)}</b></div></div>
+ <p class="small" style="margin-top:12px">Com ${N(c.horasMes)} h de voo (${N(k.haMes)} ha) no mês: entra <b>${R$(k.receitaMes)}</b>, custa <b>${R$(k.custoMes)}</b>. Depois de pagar a parcela de ${R$(c.parcelaMes)}, sobra no caixa <b style="color:${k.caixaMes>=0?'var(--verde)':'var(--verm)'}">${R$(k.caixaMes)}</b> (já contando a sua hora como retirada).</p>
+ <details style="margin-top:8px"><summary class="small"><b>Ver a conta detalhada</b></summary><div class="tb" style="margin-top:8px"><table><tbody><tr><th colspan="2">Fixos por mês</th></tr>${k.fixosItens.map(([n,v])=>`<tr><td>${n}</td><td class="num">${R$(v)}</td></tr>`).join('')}<tr><td>Deslocamento (mês)</td><td class="num">${R$(k.deslMes)}</td></tr><tr><th colspan="2">Por hectare aplicado</th></tr>${k.varItens.map(([n,v])=>`<tr><td>${n}</td><td class="num">${R$(v/hh,2)}</td></tr>`).join('')}</tbody></table></div><p class="small muted" style="margin-top:6px">Os custos variáveis acima estão divididos pelos ${N(c.haHora,1)} hectares que o drone faz por hora.</p></details>`)};
+
+/* ---------- item 5: dois (ou mais) veículos ---------- */
+function migVeiculos(){if(D.veiculos&&D.veiculos.length)return;const c=D.custos;if(c&&c.veiculoValor)D.veiculos=[{id:'v0',nome:c.veiculoModelo||'Carro 1',valor:+c.veiculoValor||0,anos:+c.veiculoAnos||5,residual:+c.veiculoResidual||0,consumoKmL:+c.consumoKmL||10}];else D.veiculos=D.veiculos||[]}
+function editarVeiculo(id){migVeiculos();const v=id?D.veiculos.find(x=>x.id===id):{nome:'Carro '+(D.veiculos.length+1),valor:0,anos:5,residual:0,consumoKmL:+D.custos.consumoKmL||10};
+ modal(id?'Editar veículo':'Adicionar veículo',`<div class="form"><label class="f w2">Nome / modelo<input id="vc-n" value="${esc(v.nome||'')}"></label><label class="f">Valor (R$)<input id="vc-v" type="number" value="${v.valor||0}"></label><label class="f">Dura (anos)<input id="vc-a" type="number" value="${v.anos||5}"></label><label class="f">Vale no fim (R$)<input id="vc-r" type="number" value="${v.residual||0}"></label><label class="f">Faz (km por litro)<input id="vc-c" type="number" step="0.1" value="${v.consumoKmL||10}"></label></div>`,`${id&&D.veiculos.length>1?`<button class="btn verm" onclick="D.veiculos=D.veiculos.filter(x=>x.id!=='${id}');salvar();fechar();render()">Excluir</button>`:''}<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" onclick="salvarVeiculo('${id||''}')">Salvar</button>`)}
+function salvarVeiculo(id){migVeiculos();const o={nome:$('#vc-n').value.trim()||'Carro',valor:+$('#vc-v').value||0,anos:+$('#vc-a').value||5,residual:+$('#vc-r').value||0,consumoKmL:+$('#vc-c').value||10};if(id)Object.assign(D.veiculos.find(x=>x.id===id),o);else D.veiculos.push({id:uid('vc'),...o});registrar('Salvou veículo '+o.nome);salvar();fechar();render()}
+function veiculosCard(){migVeiculos();const vs=D.veiculos;return card('Veículos',`<p class="small muted" style="margin-top:-4px">Seus carros e o quanto cada um gasta. No orçamento você escolhe com qual vai, e o custo do deslocamento usa o consumo desse carro.</p>${vs.length?`<div class="tb"><table><thead><tr><th>Carro</th><th class="num">Valor</th><th class="num">km/L</th><th class="num">Dura</th><th></th></tr></thead><tbody>${vs.map(v=>`<tr><td><b>${esc(v.nome)}</b></td><td class="num">${R$(v.valor)}</td><td class="num">${N(v.consumoKmL,1)}</td><td class="num">${v.anos} anos</td><td><button class="btn sec mini" onclick="editarVeiculo('${v.id}')">${ic('lapis')}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="vazio">Nenhum veículo cadastrado.</div>'}<button class="btn sec mini" style="margin-top:8px" onclick="editarVeiculo()">${ic('mais')}Adicionar veículo</button>`)}
+
+/* motor de custos: soma a depreciação e o capital de TODOS os veículos nos campos que o motor já usa */
+const _calcCustos14=calcCustos;
+calcCustos=function(c){c=c||D.custos;if(c===D.custos){migLaborHa(c);const vs=(D.veiculos&&D.veiculos.length)?D.veiculos:null;
+  if(vs){const val=soma(vs,x=>+x.valor||0),res=soma(vs,x=>+x.residual||0),depMes=soma(vs,x=>(+x.anos>0?Math.max(0,(+x.valor||0)-(+x.residual||0))/((+x.anos)*12):0));
+   const sv=c.veiculoValor,sa=c.veiculoAnos,sr=c.veiculoResidual;c.veiculoValor=val;c.veiculoResidual=res;c.veiculoAnos=depMes>0?(val-res)/(12*depMes):(sa||5);
+   const k=_calcCustos14(c);c.veiculoValor=sv;c.veiculoAnos=sa;c.veiculoResidual=sr;return k}}
+ return _calcCustos14(c)};
+
+/* Frota: acrescenta o card de Veículos */
+const _vFrota14=VIEWS.frota;
+VIEWS.frota=()=>_vFrota14()+veiculosCard();
+
+/* Orçamento: escolher o carro; afeta só o CUSTO (nunca o preço do cliente) */
+const _calcOrc14=calcOrc;
+calcOrc=function(o){const k=_calcOrc14(o);const v=(o.veiculo&&D.veiculos)?D.veiculos.find(x=>x.id===o.veiculo):null;
+ if(v&&+v.consumoKmL>0){const custoDesl=(+o.km||0)/(+v.consumoKmL)*(+D.custos.combustivelL||0);k.custo=k.custo-k.desl*0.6+custoDesl;k.lucro=k.total-k.custo;k.porHa=k.ha?k.total/k.ha:0;k.custoDesl=custoDesl;k.veiculoNome=v.nome}
+ return k};
+if(typeof lerOrc==='function'){const _lerOrc14=lerOrc;
+lerOrc=function(){const o=_lerOrc14();const s=$('#or-veic');if(s)o.veiculo=s.value||'';return o}}
+if(typeof novoOrcamento==='function'){const _novoOrc14=novoOrcamento;
+novoOrcamento=function(cid,base){_novoOrc14(cid,base);migVeiculos();const vs=D.veiculos;if(!vs.length)return;setTimeout(()=>{const pkm=$('#or-pkm');if(!pkm||$('#or-veic'))return;const cur=(base&&base.veiculo)||vs[0].id;const lab=document.createElement('label');lab.className='f';lab.innerHTML=`Carro que vai<select id="or-veic" onchange="atuOrc()">${vs.map(v=>`<option value="${v.id}" ${v.id===cur?'selected':''}>${esc(v.nome)}</option>`).join('')}</select>`;pkm.closest('label').insertAdjacentElement('afterend',lab);if(typeof atuOrc==='function')atuOrc()},40)}}
+
 boot();
 </script></body></html>
