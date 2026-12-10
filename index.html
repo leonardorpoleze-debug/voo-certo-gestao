@@ -1615,5 +1615,15 @@ lerOrc=function(){const o=_lerOrc14();const s=$('#or-veic');if(s)o.veiculo=s.val
 if(typeof novoOrcamento==='function'){const _novoOrc14=novoOrcamento;
 novoOrcamento=function(cid,base){_novoOrc14(cid,base);migVeiculos();const vs=D.veiculos;if(!vs.length)return;setTimeout(()=>{const pkm=$('#or-pkm');if(!pkm||$('#or-veic'))return;const cur=(base&&base.veiculo)||vs[0].id;const lab=document.createElement('label');lab.className='f';lab.innerHTML=`Carro que vai<select id="or-veic" onchange="atuOrc()">${vs.map(v=>`<option value="${v.id}" ${v.id===cur?'selected':''}>${esc(v.nome)}</option>`).join('')}</select>`;pkm.closest('label').insertAdjacentElement('afterend',lab);if(typeof atuOrc==='function')atuOrc()},40)}}
 
+/* ---------- conserto: orçamento voltar a puxar o km (ida e volta) sozinho ----------
+   O a12 (semáforo) redefiniu atuOrc do zero e perdeu o cálculo automático de distância do a7.
+   Aqui reencadeamos a lógica de distância (OSRM/estrada) por cima da versão com semáforo. */
+(function(){const _atuOrcKm=atuOrc;
+ atuOrc=function(){_atuOrcKm();const el=$('#or-res'),km=$('#or-km'),sp=$('#ag-p');if(!el||!km||!sp)return;const p=prop(sp.value);
+  const nota=d=>`<div class="small muted" id="or-dist" style="margin-top:8px">${ic('rota')} ${d?`Sede → ${esc(p.nome)}: <b>${N(d.km,1)} km</b> ${d.fonte==='estrada'?'pela estrada':'(estimado)'}${d.min?' · cerca de '+hm(d.min):''}. Ida e volta: <b>${N(d.km*2)} km</b>${(km.dataset.mexeu||ORC_EDIT)&&Math.round(d.km*2)!==+km.value?` · <a href="#" onclick="usarKmSede();return false">usar ${N(d.km*2)} km</a>`:''}.`:(!D.empresa.lat?'Marque a sede em <a href="#" onclick="fechar();ir(\'config\');return false">Configurações</a> para o km ser calculado sozinho.':!p.lat?'Marque o ponto da propriedade no mapa para o km ser calculado sozinho.':'Calculando a distância…')}</div>`;
+  const d0=DIST_MEM[distKey(p)]||null;el.insertAdjacentHTML('beforeend',nota(d0));
+  if(d0||!p.lat||!D.empresa.lat){if(aplicarKm(d0))atuOrc();return}
+  const req=++ORC_REQ;distanciaSede(p).then(d=>{if(req!==ORC_REQ||!$('#or-res'))return;if(aplicarKm(d))atuOrc();else{const n=$('#or-dist');if(n)n.outerHTML=nota(d)}})}})();
+
 boot();
 </script></body></html>
